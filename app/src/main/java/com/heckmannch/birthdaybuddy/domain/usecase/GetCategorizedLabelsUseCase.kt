@@ -8,6 +8,7 @@ import dagger.Reusable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import java.util.Locale
 import javax.inject.Inject
@@ -63,24 +64,27 @@ class GetCategorizedLabelsUseCase @Inject constructor(
 
     /**
      * Observes the categorized label sections computed from unfiltered [contacts], persisted
-     * [configs], and "Other Events" settings.
+     * [configs], "Other Events" settings, and empty-label visibility preference.
      */
     operator fun invoke(
         contacts: Flow<List<Contact>>,
         configs: Flow<List<LabelConfig>>,
         otherEventsEnabled: Flow<Boolean>,
         disabledOtherEventLabels: Flow<Set<String>>,
+        hideEmptyLabels: Flow<Boolean> = flowOf(false),
     ): Flow<CategorizedLabels> = combine(
         contacts,
         configs,
         otherEventsEnabled,
         disabledOtherEventLabels,
-    ) { contactList, configList, otherEventsOn, disabledEvents ->
+        hideEmptyLabels,
+    ) { contactList, configList, otherEventsOn, disabledEvents, hideEmpty ->
         categorize(
             contacts = contactList,
             configs = configList,
             otherEventsEnabled = otherEventsOn,
             disabledOtherEventLabels = disabledEvents,
+            hideEmptyLabels = hideEmpty,
         )
     }.flowOn(defaultDispatcher)
 
@@ -92,17 +96,21 @@ class GetCategorizedLabelsUseCase @Inject constructor(
          * persisted custom non-system [LabelConfig] rows (`!config.isSystem`, non-redundant,
          * non-pseudo) so user-created labels with 0 assigned contacts remain visible and
          * configurable on the Labels screen while deleted system groups do not reappear as ghosts.
+         * When [hideEmptyLabels] is `true`, any label with 0 assigned contacts is omitted from
+         * all sections.
          *
          * @param contacts Unfiltered list of contacts.
          * @param configs Persisted [LabelConfig] rows from the database.
          * @param otherEventsEnabled Whether global "Other Events" support is enabled.
          * @param disabledOtherEventLabels Set of individually disabled non-birthday event keys.
+         * @param hideEmptyLabels When `true`, labels with 0 assigned contacts are excluded.
          */
         fun categorize(
             contacts: List<Contact>,
             configs: List<LabelConfig>,
             otherEventsEnabled: Boolean,
             disabledOtherEventLabels: Set<String> = emptySet(),
+            hideEmptyLabels: Boolean = false,
         ): CategorizedLabels {
             val configMap = configs.associateBy { it.name }
 
@@ -112,6 +120,7 @@ class GetCategorizedLabelsUseCase @Inject constructor(
             val ignoredLabels = mutableListOf<CategorizedLabel>()
 
             fun addEntry(entry: CategorizedLabel) {
+                if (hideEmptyLabels && entry.assignedContacts.isEmpty()) return
                 when {
                     entry.config.isIgnored -> ignoredLabels.add(entry)
                     entry.config.isHiddenFromFilter -> hiddenLabels.add(entry)

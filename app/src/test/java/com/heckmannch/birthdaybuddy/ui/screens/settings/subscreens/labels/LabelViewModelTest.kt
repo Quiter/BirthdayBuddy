@@ -33,6 +33,7 @@ class LabelViewModelTest {
         getCategorizedLabelsUseCase = GetCategorizedLabelsUseCase(mainDispatcherRule.testDispatcher)
         whenever(contactRepository.otherEventsEnabled).thenReturn(flowOf(false))
         whenever(contactRepository.disabledOtherEventLabels).thenReturn(flowOf(emptySet()))
+        whenever(contactRepository.hideEmptyLabels).thenReturn(flowOf(false))
     }
 
     private fun createViewModel() = LabelViewModel(
@@ -190,5 +191,47 @@ class LabelViewModelTest {
         assertThat(state.activeLabels.map { it.label.name }).containsExactly("Book Club")
         assertThat(state.activeLabels.first().contactsCount).isEqualTo(0)
         assertThat(state.allLabeledContactsCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `uiState should hide empty labels when hideEmptyLabels is true`() = runTest {
+        val configs = listOf(
+            LabelConfig(name = "Book Club", isSystem = false),
+            LabelConfig(name = "Family", isSystem = false),
+        )
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                labels = listOf("Family"),
+                birthday = today,
+            ),
+        )
+        whenever(contactRepository.labelConfigs).thenReturn(flowOf(configs))
+        whenever(contactRepository.allContacts).thenReturn(flowOf(contacts))
+        whenever(contactRepository.labelsEnabled).thenReturn(flowOf(true))
+        whenever(contactRepository.hideEmptyLabels).thenReturn(flowOf(true))
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.uiState.first { it.hideEmptyLabels }
+        assertThat(state.hideEmptyLabels).isTrue()
+        assertThat(state.activeLabels.map { it.label.name }).containsExactly("Family")
+        assertThat(state.activeLabels.first().contactsCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `setHideEmptyLabels should delegate to repository`() = runTest {
+        whenever(contactRepository.labelConfigs).thenReturn(flowOf(emptyList()))
+        whenever(contactRepository.allContacts).thenReturn(flowOf(emptyList()))
+        whenever(contactRepository.labelsEnabled).thenReturn(flowOf(true))
+        val viewModel = createViewModel()
+
+        // When
+        viewModel.onIntent(LabelIntent.SetHideEmptyLabels(true))
+
+        // Then
+        verify(contactRepository).updateHideEmptyLabels(true)
     }
 }

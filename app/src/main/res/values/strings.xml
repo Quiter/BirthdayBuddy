@@ -220,6 +220,8 @@
     <!-- Label Settings Screen -->
     <string name="labels_enable">Enable label management</string>
     <string name="labels_enable_desc">Filter contacts by labels/groups and hide specific labels</string>
+    <string name="labels_hide_empty">Hide empty labels</string>
+    <string name="labels_hide_empty_desc">Hide labels with 0 contacts on the Labels screen</string>
     <string name="labels_system_tag">SYSTEM</string>
     <string name="labels_action_hide">Hide</string>
     <string name="labels_action_ignore">Ignore</string>

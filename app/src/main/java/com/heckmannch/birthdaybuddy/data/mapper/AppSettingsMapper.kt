@@ -47,7 +47,8 @@ class AppSettingsMapper @Inject constructor(
             themeAmoled = entity.themeAmoled,
             themeAccent = themeAccentEnum,
             customAccentColor = customAccentColor,
-            labelsEnabled = entity.labelsEnabled
+            labelsEnabled = entity.labelsEnabled,
+            hideEmptyLabels = entity.hideEmptyLabels
         )
     }
 
@@ -77,7 +78,8 @@ class AppSettingsMapper @Inject constructor(
             themeModeString = converters.fromThemeMode(domain.themeMode) ?: ThemeMode.SYSTEM.name,
             themeAmoled = domain.themeAmoled,
             themeAccent = themeAccent,
-            labelsEnabled = domain.labelsEnabled
+            labelsEnabled = domain.labelsEnabled,
+            hideEmptyLabels = domain.hideEmptyLabels
         )
     }
 }

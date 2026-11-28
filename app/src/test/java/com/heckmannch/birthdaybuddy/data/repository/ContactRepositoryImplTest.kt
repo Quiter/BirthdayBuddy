@@ -163,6 +163,26 @@ class ContactRepositoryImplTest {
     }
 
     @Test
+    fun hideEmptyLabels_emitsCorrectValue_fromSettings() = runTest {
+        settingsFlow.value = AppSettings(hideEmptyLabels = false)
+        assertThat(repository.hideEmptyLabels.first()).isFalse()
+
+        settingsFlow.value = AppSettings(hideEmptyLabels = true)
+        assertThat(repository.hideEmptyLabels.first()).isTrue()
+    }
+
+    @Test
+    fun updateHideEmptyLabels_updatesSettingsWithoutWidgetRefresh() = runTest {
+        repository.updateHideEmptyLabels(true)
+
+        val transformCaptor = argumentCaptor<(AppSettings) -> AppSettings>()
+        verify(settingsRepository).updateSettings(transformCaptor.capture())
+        val updated = transformCaptor.firstValue(AppSettings(hideEmptyLabels = false))
+        assertThat(updated.hideEmptyLabels).isTrue()
+        verify(widgetUpdater, never()).updateWidget()
+    }
+
+    @Test
     fun syncContacts_doesNotSync_whenPermissionIsNotGranted() = runTest {
         // Arrange
         whenever(permissionChecker.hasContactsPermission()).thenReturn(false)

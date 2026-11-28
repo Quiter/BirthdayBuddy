@@ -33,7 +33,8 @@ class AppSettingsMapperTest {
             themeModeString = "DARK",
             themeAmoled = true,
             themeAccent = "BLUE",
-            labelsEnabled = false
+            labelsEnabled = false,
+            hideEmptyLabels = true
         )
 
         val domain = mapper.toDomain(entity)
@@ -56,6 +57,7 @@ class AppSettingsMapperTest {
         assertThat(domain.themeAccent).isEqualTo(ThemeAccent.BLUE)
         assertThat(domain.customAccentColor).isNull()
         assertThat(domain.labelsEnabled).isFalse()
+        assertThat(domain.hideEmptyLabels).isTrue()
     }
 
     @Test
@@ -102,7 +104,8 @@ class AppSettingsMapperTest {
             themeAmoled = true,
             themeAccent = ThemeAccent.BLUE,
             customAccentColor = null,
-            labelsEnabled = false
+            labelsEnabled = false,
+            hideEmptyLabels = true
         )
 
         val entity = mapper.toEntity(domain)
@@ -124,6 +127,7 @@ class AppSettingsMapperTest {
         assertThat(entity.themeAmoled).isTrue()
         assertThat(entity.themeAccent).isEqualTo("BLUE")
         assertThat(entity.labelsEnabled).isFalse()
+        assertThat(entity.hideEmptyLabels).isTrue()
     }
 
     @Test

@@ -30,5 +30,6 @@ data class AppSettingsEntity(
     val themeModeString: String = "SYSTEM",
     val themeAmoled: Boolean = false,
     val themeAccent: String = "SYSTEM",
-    val labelsEnabled: Boolean = true
+    val labelsEnabled: Boolean = true,
+    val hideEmptyLabels: Boolean = false
 )

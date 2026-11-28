@@ -104,6 +104,10 @@ class ContactRepositoryImpl @Inject constructor(
         .map { it.labelsEnabled }
         .distinctUntilChanged()
 
+    override val hideEmptyLabels: Flow<Boolean> = settingsRepository.settings
+        .map { it.hideEmptyLabels }
+        .distinctUntilChanged()
+
     /**
      * Observes changes to [ContactsContract.Contacts.CONTENT_URI] using a [ContentObserver]
      * within a [callbackFlow]. Closes cleanly if registering the observer fails due to a
@@ -316,6 +320,10 @@ class ContactRepositoryImpl @Inject constructor(
     override suspend fun updateLabelsEnabled(enabled: Boolean) = withContext(ioDispatcher) {
         settingsRepository.updateSettings { it.copy(labelsEnabled = enabled) }
         updateWidgetSafely()
+    }
+
+    override suspend fun updateHideEmptyLabels(hide: Boolean) = withContext(ioDispatcher) {
+        settingsRepository.updateSettings { it.copy(hideEmptyLabels = hide) }
     }
 
     /**

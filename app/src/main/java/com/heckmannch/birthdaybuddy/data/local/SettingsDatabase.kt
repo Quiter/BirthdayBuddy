@@ -36,10 +36,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * - Version 10 -> 11: [SETTINGS_MIGRATION_10_11] (Entkopplung von Domain-Models: Umstellung auf giftIdeasJson in contact_user_data und themeModeString in app_settings)
  * - Version 11 -> 12: [SETTINGS_MIGRATION_11_12] (Hinzufügen von `disabledOtherEventLabels` und `customEventCalendarColors` in `app_settings`)
  * - Version 12 -> 13: [SETTINGS_MIGRATION_12_13] (Hinzufügen von `showOtherEventsInHomeList` in `app_settings`)
+ * - Version 13 -> 14: [SETTINGS_MIGRATION_13_14] (Hinzufügen von `hideEmptyLabels` in `app_settings`)
  */
 @Database(
     entities = [LabelConfigEntity::class, NotificationRuleEntity::class, AppSettingsEntity::class, ContactUserData::class],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 @TypeConverters(Converters::class, GiftIdeaConverters::class)
@@ -256,6 +257,18 @@ internal val SETTINGS_MIGRATION_12_13 = object : Migration(12, 13) {
 }
 
 /**
+ * Migration von Version 13 auf 14.
+ *
+ * Fügt die Spalte `hideEmptyLabels` (Default `0`) zur Tabelle `app_settings` hinzu,
+ * um festzulegen, ob leere Labels (0 Mitglieder) auf dem Labels-Screen ausgeblendet werden.
+ */
+internal val SETTINGS_MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE app_settings ADD COLUMN hideEmptyLabels INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
  * Erstellt und konfiguriert die [SettingsDatabase]-Instanz.
  *
  * Gemäß Projekt-Richtlinie wird [RoomDatabase.Builder.fallbackToDestructiveMigration] bewusst nicht aufgerufen,
@@ -283,7 +296,8 @@ internal fun buildSettingsDatabase(context: Context): SettingsDatabase {
             SETTINGS_MIGRATION_9_10,
             SETTINGS_MIGRATION_10_11,
             SETTINGS_MIGRATION_11_12,
-            SETTINGS_MIGRATION_12_13
+            SETTINGS_MIGRATION_12_13,
+            SETTINGS_MIGRATION_13_14
         )
         .build()
 }
