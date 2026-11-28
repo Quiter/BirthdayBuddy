@@ -70,6 +70,7 @@ class OtherEventsViewModelTest {
         val customKey = ContactLabels.customEventLabel("Jahrestag")
         val settings = AppSettings(
             otherEventsEnabled = true,
+            showOtherEventsInHomeList = true,
             disabledOtherEventLabels = listOf(customKey),
         )
         val contacts = listOf(
@@ -88,6 +89,7 @@ class OtherEventsViewModelTest {
         val state = viewModel.uiState.first { it.otherEventsEnabled && it.detectedEvents.isNotEmpty() }
 
         assertThat(state.otherEventsEnabled).isTrue()
+        assertThat(state.showOtherEventsInHomeList).isTrue()
         assertThat(state.detectedEvents).containsExactly(
             DetectedOtherEventUiModel(
                 eventKey = ContactLabels.LABEL_ANNIVERSARY,
@@ -190,5 +192,19 @@ class OtherEventsViewModelTest {
         verify(contactRepository).syncContacts()
         verify(syncCalendarUseCase, never()).invoke()
         io.mockk.verify(exactly = 0) { Log.e(any(), any(), any()) }
+    }
+
+    @Test
+    fun `SetShowOtherEventsInHomeList updates showOtherEventsInHomeList setting without syncing contacts or calendar`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onIntent(OtherEventsIntent.SetShowOtherEventsInHomeList(true))
+
+        val captor = argumentCaptor<(AppSettings) -> AppSettings>()
+        verify(settingsRepository).updateSettings(captor.capture())
+        val updated = captor.firstValue(AppSettings(showOtherEventsInHomeList = false))
+        assertThat(updated.showOtherEventsInHomeList).isTrue()
+        verify(contactRepository, never()).syncContacts()
+        verify(syncCalendarUseCase, never()).invoke()
     }
 }

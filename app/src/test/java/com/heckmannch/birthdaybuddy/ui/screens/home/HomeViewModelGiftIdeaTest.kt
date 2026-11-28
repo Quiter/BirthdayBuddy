@@ -77,6 +77,7 @@ class HomeViewModelGiftIdeaTest {
         every { contactRepository.labelConfigs } returns MutableStateFlow(emptyList())
         every { contactRepository.allContacts } returns MutableStateFlow(emptyList())
         every { contactRepository.otherEventsEnabled } returns MutableStateFlow(false)
+        every { contactRepository.showOtherEventsInHomeList } returns MutableStateFlow(false)
         every { contactRepository.labelsEnabled } returns MutableStateFlow(true)
         every { contactRepository.contactChanges } returns emptyFlow()
 

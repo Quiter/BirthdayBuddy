@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
+import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
@@ -85,6 +86,7 @@ class HomeViewModelTest {
         whenever(contactRepository.labelConfigs).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.allContacts).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.otherEventsEnabled).doReturn(MutableStateFlow(false))
+        whenever(contactRepository.showOtherEventsInHomeList).doReturn(MutableStateFlow(false))
         whenever(contactRepository.disabledOtherEventLabels).doReturn(MutableStateFlow(emptySet()))
         whenever(contactRepository.labelsEnabled).doReturn(MutableStateFlow(true))
         whenever(contactRepository.contactChanges).doReturn(emptyFlow())
@@ -724,5 +726,87 @@ class HomeViewModelTest {
         testScheduler.runCurrent()
 
         verify(contactRepository, times(1)).syncContacts()
+    }
+
+    @Test
+    fun showOtherEventsInHomeList_togglesOtherEventsInMainListChronologically() = runTest {
+        val showInHomeListFlow = MutableStateFlow(false)
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                birthday = today.plusDays(10),
+                anniversary = today.plusDays(2),
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Bob",
+                nameDay = today.plusDays(5),
+            ),
+        )
+        whenever(contactRepository.allContacts).thenReturn(MutableStateFlow(contacts))
+        whenever(contactRepository.otherEventsEnabled).thenReturn(MutableStateFlow(true))
+        whenever(contactRepository.showOtherEventsInHomeList).thenReturn(showInHomeListFlow)
+
+        viewModel = createViewModel()
+
+        // Toggle OFF -> only Alice's birthday appears in the unfiltered list
+        val stateOff = viewModel.uiState.first { it.contacts?.size == 1 }
+        assertThat(stateOff.contacts?.map { it.eventType }).containsExactly(EventType.BIRTHDAY)
+
+        // Toggle ON -> anniversary (+2d), name day (+5d), and birthday (+10d) are sorted chronologically
+        showInHomeListFlow.value = true
+        val stateOn = viewModel.uiState.first { it.contacts?.size == 3 }
+        assertThat(stateOn.contacts?.map { it.eventType })
+            .containsExactly(EventType.ANNIVERSARY, EventType.NAME_DAY, EventType.BIRTHDAY)
+            .inOrder()
+    }
+
+    @Test
+    fun showOtherEventsInHomeList_mergesAnniversariesAsCoupleAfterLinking() = runTest {
+        val aliceUnlinked = Contact(
+            contactId = "1",
+            lookupKey = "k1",
+            fullName = "Liv Heckmann",
+            birthday = today.plusDays(10),
+            anniversary = today.plusDays(3),
+            labels = listOf("Familie"),
+        )
+        val bobUnlinked = Contact(
+            contactId = "2",
+            lookupKey = "k2",
+            fullName = "Rolf Heckmann",
+            birthday = today.plusDays(20),
+            anniversary = today.plusDays(3),
+            labels = listOf("Familie"),
+        )
+        val contactsFlow = MutableStateFlow(listOf(aliceUnlinked, bobUnlinked))
+        whenever(contactRepository.allContacts).thenReturn(contactsFlow)
+        whenever(contactRepository.otherEventsEnabled).thenReturn(MutableStateFlow(true))
+        whenever(contactRepository.showOtherEventsInHomeList).thenReturn(MutableStateFlow(true))
+
+        viewModel = createViewModel()
+
+        // Before linking: 2 separate anniversary entries + 2 birthdays = 4 entries
+        val unlinkedState = viewModel.uiState.first { it.contacts?.size == 4 }
+        val unlinkedAnniversaries = unlinkedState.contacts!!.filter { it.eventType == EventType.ANNIVERSARY }
+        assertThat(unlinkedAnniversaries).hasSize(2)
+        assertThat(unlinkedAnniversaries.all { !it.isCouple }).isTrue()
+
+        // After linking in the Anniversary label: repository emits symmetrical spouseLookupKeys
+        contactsFlow.value = listOf(
+            aliceUnlinked.copy(spouseLookupKey = "k2"),
+            bobUnlinked.copy(spouseLookupKey = "k1"),
+        )
+
+        // Home list now shows 1 merged couple anniversary + 2 birthdays = 3 entries
+        val linkedState = viewModel.uiState.first { it.contacts?.size == 3 }
+        val linkedAnniversaries = linkedState.contacts!!.filter { it.eventType == EventType.ANNIVERSARY }
+        assertThat(linkedAnniversaries).hasSize(1)
+        assertThat(linkedAnniversaries.first().isCouple).isTrue()
+        assertThat(linkedAnniversaries.first().fullName).isEqualTo("Liv & Rolf Heckmann")
+        assertThat(linkedAnniversaries.first().secondLookupKey).isEqualTo("k2")
     }
 }

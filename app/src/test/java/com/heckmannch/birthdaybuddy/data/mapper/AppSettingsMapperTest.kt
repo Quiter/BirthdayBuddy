@@ -25,6 +25,7 @@ class AppSettingsMapperTest {
             calendarSyncEnabled = true,
             calendarId = 1L,
             otherEventsEnabled = true,
+            showOtherEventsInHomeList = true,
             ignoredCouplePairs = listOf("1_2", "3_4"),
             birthdayCalendarColor = 0xFF112233.toInt(),
             anniversaryCalendarColor = 0xFF445566.toInt(),
@@ -45,6 +46,7 @@ class AppSettingsMapperTest {
         assertThat(domain.calendarSyncEnabled).isTrue()
         assertThat(domain.calendarId).isEqualTo(1L)
         assertThat(domain.otherEventsEnabled).isTrue()
+        assertThat(domain.showOtherEventsInHomeList).isTrue()
         assertThat(domain.ignoredCouplePairs).containsExactly("1_2", "3_4").inOrder()
         assertThat(domain.birthdayCalendarColor).isEqualTo(0xFF112233.toInt())
         assertThat(domain.anniversaryCalendarColor).isEqualTo(0xFF445566.toInt())
@@ -91,6 +93,7 @@ class AppSettingsMapperTest {
             calendarSyncEnabled = true,
             calendarId = 1L,
             otherEventsEnabled = true,
+            showOtherEventsInHomeList = true,
             ignoredCouplePairs = listOf("1_2", "3_4"),
             birthdayCalendarColor = 0xFF112233.toInt(),
             anniversaryCalendarColor = 0xFF445566.toInt(),
@@ -112,6 +115,7 @@ class AppSettingsMapperTest {
         assertThat(entity.calendarSyncEnabled).isTrue()
         assertThat(entity.calendarId).isEqualTo(1L)
         assertThat(entity.otherEventsEnabled).isTrue()
+        assertThat(entity.showOtherEventsInHomeList).isTrue()
         assertThat(entity.ignoredCouplePairs).containsExactly("1_2", "3_4").inOrder()
         assertThat(entity.birthdayCalendarColor).isEqualTo(0xFF112233.toInt())
         assertThat(entity.anniversaryCalendarColor).isEqualTo(0xFF445566.toInt())

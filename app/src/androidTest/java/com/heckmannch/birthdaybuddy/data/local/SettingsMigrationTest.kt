@@ -393,14 +393,42 @@ class SettingsMigrationTest {
 
     @Test
     @Throws(IOException::class)
+    fun migrate12To13() {
+        // 1. Create database in version 12
+        helper.createDatabase(testDb, 12).apply {
+            execSQL(
+                "INSERT INTO app_settings (id, notificationsEnabled, persistentNotifications, onboardingCompleted, lastSyncTimestamp, calendarSyncEnabled, calendarId, otherEventsEnabled, disabledOtherEventLabels, ignoredCouplePairs, birthdayCalendarColor, anniversaryCalendarColor, nameDayCalendarColor, customEventCalendarColors, themeMode, themeAmoled, themeAccent, labelsEnabled) " +
+                        "VALUES (0, 1, 1, 1, 123456789, 1, 42, 1, '[]', '[]', -1564957, -6543440, -26624, '{}', 'DARK', 0, 'SYSTEM', 1)"
+            )
+            close()
+        }
+
+        // 2. Run migration to version 13 and validate
+        val migratedDb = helper.runMigrationsAndValidate(
+            testDb,
+            13,
+            true,
+            SETTINGS_MIGRATION_12_13
+        )
+
+        // 3. Verify existing data and new column with default value 0 (false)
+        val cursor = migratedDb.query("SELECT * FROM app_settings WHERE id = 0")
+        assert(cursor.moveToFirst())
+        assert(cursor.getInt(cursor.getColumnIndex("otherEventsEnabled")) == 1)
+        assert(cursor.getInt(cursor.getColumnIndex("showOtherEventsInHomeList")) == 0)
+        cursor.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
     fun migrateAll() {
         // 1. Create database in version 1
         helper.createDatabase(testDb, 1).close()
 
-        // 2. Run all migrations to version 12 and validate
+        // 2. Run all migrations to version 13 and validate
         helper.runMigrationsAndValidate(
             testDb,
-            12,
+            13,
             true,
             SETTINGS_MIGRATION_1_2,
             SETTINGS_MIGRATION_2_3,
@@ -412,7 +440,8 @@ class SettingsMigrationTest {
             SETTINGS_MIGRATION_8_9,
             SETTINGS_MIGRATION_9_10,
             SETTINGS_MIGRATION_10_11,
-            SETTINGS_MIGRATION_11_12
+            SETTINGS_MIGRATION_11_12,
+            SETTINGS_MIGRATION_12_13
         )
     }
 }

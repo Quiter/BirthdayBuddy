@@ -528,4 +528,125 @@ class GetContactsUseCaseTest {
 
         assertThat(result.map { it.fullName }).containsExactly("Enabled Custom")
     }
+
+    @Test
+    fun whenLabelIsNull_andShowOtherEventsInHomeListTrue_includesContactsWithActiveOtherEvents() = runTest {
+        val enabledKey = ContactLabels.customEventLabel("Jahrestag")
+        val disabledKey = ContactLabels.customEventLabel("DisabledEvent")
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Birthday Contact",
+                birthday = today.plusDays(10),
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Anniversary Contact",
+                anniversary = today.plusDays(2),
+            ),
+            Contact(
+                contactId = "3",
+                lookupKey = "k3",
+                fullName = "NameDay Contact",
+                nameDay = today.plusDays(5),
+            ),
+            Contact(
+                contactId = "4",
+                lookupKey = "k4",
+                fullName = "Custom Contact",
+                customEvents = mapOf(enabledKey to today.plusDays(7)),
+            ),
+            Contact(
+                contactId = "5",
+                lookupKey = "k5",
+                fullName = "Disabled Custom Contact",
+                customEvents = mapOf(disabledKey to today.plusDays(8)),
+            ),
+            Contact(
+                contactId = "6",
+                lookupKey = "k6",
+                fullName = "No Event Contact",
+            ),
+        )
+        val settings = defaultSettings.copy(
+            otherEventsEnabled = true,
+            disabledOtherEventLabels = setOf(disabledKey),
+            showOtherEventsInHomeList = true,
+        )
+
+        val result = invoke(contacts, selectedLabel = null, settings = settings).first()
+
+        assertThat(result.map { it.fullName }).containsExactly(
+            "Birthday Contact",
+            "Anniversary Contact",
+            "NameDay Contact",
+            "Custom Contact",
+        )
+    }
+
+    @Test
+    fun whenLabelIsUserLabel_andShowOtherEventsInHomeListTrue_includesContactsWithMatchingLabelAndOtherEvents() = runTest {
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Family Birthday",
+                birthday = today.plusDays(5),
+                labels = listOf("Familie"),
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Family Anniversary",
+                anniversary = today.plusDays(2),
+                labels = listOf("Familie"),
+            ),
+            Contact(
+                contactId = "3",
+                lookupKey = "k3",
+                fullName = "Friends Anniversary",
+                anniversary = today.plusDays(2),
+                labels = listOf("Freunde"),
+            ),
+        )
+        val settings = defaultSettings.copy(
+            otherEventsEnabled = true,
+            showOtherEventsInHomeList = true,
+        )
+
+        val result = invoke(contacts, selectedLabel = "Familie", settings = settings).first()
+
+        assertThat(result.map { it.fullName }).containsExactly(
+            "Family Birthday",
+            "Family Anniversary",
+        )
+    }
+
+    @Test
+    fun whenLabelIsNull_andShowOtherEventsInHomeListFalse_excludesContactsWithoutBirthday() = runTest {
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Birthday Contact",
+                birthday = today.plusDays(5),
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Anniversary Only",
+                anniversary = today.plusDays(2),
+            ),
+        )
+        val settings = defaultSettings.copy(
+            otherEventsEnabled = true,
+            showOtherEventsInHomeList = false,
+        )
+
+        val result = invoke(contacts, selectedLabel = null, settings = settings).first()
+
+        assertThat(result.map { it.fullName }).containsExactly("Birthday Contact")
+    }
 }

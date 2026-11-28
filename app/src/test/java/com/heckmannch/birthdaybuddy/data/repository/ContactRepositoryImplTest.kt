@@ -154,6 +154,15 @@ class ContactRepositoryImplTest {
     }
 
     @Test
+    fun showOtherEventsInHomeList_emitsCorrectValue_fromSettings() = runTest {
+        settingsFlow.value = AppSettings(showOtherEventsInHomeList = false)
+        assertThat(repository.showOtherEventsInHomeList.first()).isFalse()
+
+        settingsFlow.value = AppSettings(showOtherEventsInHomeList = true)
+        assertThat(repository.showOtherEventsInHomeList.first()).isTrue()
+    }
+
+    @Test
     fun syncContacts_doesNotSync_whenPermissionIsNotGranted() = runTest {
         // Arrange
         whenever(permissionChecker.hasContactsPermission()).thenReturn(false)
