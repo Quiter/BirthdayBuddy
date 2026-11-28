@@ -16,9 +16,10 @@ data class LabelItemUiModel(
 )
 
 /**
- * Coherent, sectioned UI state for the label management screen and global label toggle.
+ * Coherent, sectioned UI state for the label management screen and label settings subpage.
  *
  * @property labelsEnabled Whether label management and filtering are enabled globally.
+ * @property hideEmptyLabels Whether labels with 0 assigned contacts are hidden on the Labels screen.
  * @property activeLabels Unrestricted active regular labels (and "No Birthday" if active).
  * @property otherEventLabels Active pseudo-labels for enabled "Other Events".
  * @property hiddenLabels Labels hidden from the home filter bar (`isHiddenFromFilter && !isIgnored`).
@@ -28,6 +29,7 @@ data class LabelItemUiModel(
 @Immutable
 data class LabelUiState(
     val labelsEnabled: Boolean = true,
+    val hideEmptyLabels: Boolean = false,
     val activeLabels: List<LabelItemUiModel> = emptyList(),
     val otherEventLabels: List<LabelItemUiModel> = emptyList(),
     val hiddenLabels: List<LabelItemUiModel> = emptyList(),

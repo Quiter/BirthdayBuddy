@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
@@ -45,7 +46,6 @@ import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneSt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,8 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -74,6 +72,8 @@ import com.heckmannch.birthdaybuddy.ui.components.layout.isWidthCompact
 import com.heckmannch.birthdaybuddy.ui.components.settings.FoldingVisibility
 import com.heckmannch.birthdaybuddy.ui.components.settings.LocalSettingsSearch
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsColumn
+import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsDetailPane
+import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsDetailPlaceholder
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsEmptyState
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsFooter
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsGroup
@@ -81,15 +81,10 @@ import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsItem
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsPageHeader
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsSearchBackHandler
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsSection
-import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsSwitchItem
 import com.heckmannch.birthdaybuddy.ui.components.settings.rememberSettingsSearch
 import com.heckmannch.birthdaybuddy.ui.components.settings.rememberSettingsSearchState
 import com.heckmannch.birthdaybuddy.ui.components.settings.settingsPageBackground
 import com.heckmannch.birthdaybuddy.ui.components.settings.verticalScrollFade
-import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsDetailPane
-import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsDetailPlaceholder
-import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.labels.LabelIntent
-import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.labels.LabelViewModel
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusSmall
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeLarge
@@ -106,6 +101,7 @@ import kotlinx.serialization.Serializable
 enum class SettingsTab {
     NOTIFICATIONS,
     CALENDAR,
+    LABELS,
     OTHER_EVENTS,
     BACKUP,
     THEME,
@@ -122,6 +118,7 @@ enum class SettingsTab {
             THEME -> R.string.settings_theme_title
             NOTIFICATIONS -> R.string.settings_notifications_title
             CALENDAR -> R.string.settings_calendar_title
+            LABELS -> R.string.settings_labels_title
             OTHER_EVENTS -> R.string.settings_other_events_title
             SYNC -> R.string.settings_sync_title
             BACKUP -> R.string.settings_backup_title
@@ -138,6 +135,7 @@ enum class SettingsTab {
             THEME -> R.string.settings_theme_desc
             NOTIFICATIONS -> R.string.settings_notifications_desc
             CALENDAR -> R.string.settings_calendar_desc
+            LABELS -> R.string.settings_labels_desc
             OTHER_EVENTS -> R.string.settings_other_events_desc
             SYNC -> R.string.settings_sync_desc
             BACKUP -> R.string.settings_backup_desc
@@ -153,6 +151,7 @@ enum class SettingsTab {
             THEME -> Icons.Rounded.Palette
             NOTIFICATIONS -> Icons.Rounded.Notifications
             CALENDAR -> Icons.Rounded.CalendarMonth
+            LABELS -> Icons.AutoMirrored.Rounded.Label
             OTHER_EVENTS -> Icons.Rounded.Star
             SYNC -> Icons.Rounded.Sync
             BACKUP -> Icons.Rounded.Backup
@@ -185,18 +184,13 @@ fun SettingsScreen(
     showBackButton: Boolean = true,
     bottomBarHeight: Dp = 0.dp,
     onSubscreenChanged: (Boolean) -> Unit = {},
-    labelViewModel: LabelViewModel = hiltViewModel(),
 ) {
-    val labelUiState by labelViewModel.uiState.collectAsStateWithLifecycle()
-
     SettingsContent(
         initialTab = initialTab,
         onNavigateBack = onNavigateBack,
         showBackButton = showBackButton,
         bottomBarHeight = bottomBarHeight,
         onSubscreenChanged = onSubscreenChanged,
-        labelsEnabled = labelUiState.labelsEnabled,
-        onLabelsEnabledChanged = { labelViewModel.onIntent(LabelIntent.SetLabelsEnabled(it)) },
     )
 }
 
@@ -213,8 +207,6 @@ internal fun SettingsContent(
     showBackButton: Boolean = true,
     bottomBarHeight: Dp = 0.dp,
     onSubscreenChanged: (Boolean) -> Unit = {},
-    labelsEnabled: Boolean = true,
-    onLabelsEnabledChanged: (Boolean) -> Unit = {},
 ) {
     val windowAdaptiveInfo = LocalWindowAdaptiveInfo.current
     val windowSizeClass = LocalWindowSizeClass.current
@@ -275,8 +267,6 @@ internal fun SettingsContent(
                 SettingsOverviewPage(
                     showBackButton = showBackButton,
                     bottomBarHeight = bottomBarHeight,
-                    labelsEnabled = labelsEnabled,
-                    onLabelsEnabledChanged = onLabelsEnabledChanged,
                     onOpenTab = openTab,
                     onNavigateBack = onNavigateBack,
                 )
@@ -299,8 +289,6 @@ internal fun SettingsContent(
 private fun SettingsOverviewPage(
     showBackButton: Boolean,
     bottomBarHeight: Dp,
-    labelsEnabled: Boolean,
-    onLabelsEnabledChanged: (Boolean) -> Unit,
     onOpenTab: (SettingsTab) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
@@ -361,11 +349,7 @@ private fun SettingsOverviewPage(
                             .navigationBarsPadding(),
                     ) {
                         SettingsColumn {
-                            GeneralSettingsSection(
-                                labelsEnabled = labelsEnabled,
-                                onLabelsEnabledChanged = onLabelsEnabledChanged,
-                                onOpenTab = onOpenTab,
-                            )
+                            GeneralSettingsSection(onOpenTab = onOpenTab)
 
                             DataSettingsSection(onOpenTab = onOpenTab)
 
@@ -396,27 +380,13 @@ private fun SettingsOverviewPage(
 }
 
 @Composable
-private fun GeneralSettingsSection(
-    labelsEnabled: Boolean,
-    onLabelsEnabledChanged: (Boolean) -> Unit,
-    onOpenTab: (SettingsTab) -> Unit,
-) {
+private fun GeneralSettingsSection(onOpenTab: (SettingsTab) -> Unit) {
     SettingsSection(title = stringResource(R.string.settings_section_general)) {
         SettingsGroup {
             SettingsSubpageLink(tab = SettingsTab.THEME, onOpenTab = onOpenTab)
             SettingsSubpageLink(tab = SettingsTab.NOTIFICATIONS, onOpenTab = onOpenTab)
             SettingsSubpageLink(tab = SettingsTab.CALENDAR, onOpenTab = onOpenTab)
-            SettingsSwitchItem(
-                title = stringResource(R.string.settings_labels_title),
-                subtitle = stringResource(R.string.settings_labels_desc),
-                icon = Icons.AutoMirrored.Rounded.Label,
-                checked = labelsEnabled,
-                onCheckedChange = onLabelsEnabledChanged,
-                searchKeywords = listOf(
-                    stringResource(R.string.labels_enable),
-                    stringResource(R.string.labels_enable_desc),
-                ),
-            )
+            SettingsSubpageLink(tab = SettingsTab.LABELS, onOpenTab = onOpenTab)
             SettingsSubpageLink(tab = SettingsTab.OTHER_EVENTS, onOpenTab = onOpenTab)
         }
     }
@@ -553,6 +523,28 @@ private fun SubpageSearchMatches(onOpenTab: (SettingsTab) -> Unit) {
                     stringResource(R.string.calendar_color_anniversaries),
                     stringResource(R.string.calendar_color_namedays),
                 ),
+            )
+        }
+    }
+
+    // Labels subpage items
+    SettingsSection(
+        title = stringResource(SettingsTab.LABELS.titleRes),
+        icon = SettingsTab.LABELS.icon,
+        onTitleClick = { onOpenTab(SettingsTab.LABELS) },
+    ) {
+        SettingsGroup {
+            SettingsItem(
+                onClick = { onOpenTab(SettingsTab.LABELS) },
+                title = stringResource(R.string.labels_enable),
+                subtitle = stringResource(R.string.labels_enable_desc),
+                icon = Icons.AutoMirrored.Rounded.Label,
+            )
+            SettingsItem(
+                onClick = { onOpenTab(SettingsTab.LABELS) },
+                title = stringResource(R.string.labels_hide_empty),
+                subtitle = stringResource(R.string.labels_hide_empty_desc),
+                icon = Icons.Rounded.VisibilityOff,
             )
         }
     }

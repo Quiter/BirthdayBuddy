@@ -31,18 +31,21 @@ class LabelViewModel @Inject constructor(
         configs = contactRepository.labelConfigs,
         otherEventsEnabled = contactRepository.otherEventsEnabled,
         disabledOtherEventLabels = contactRepository.disabledOtherEventLabels,
+        hideEmptyLabels = contactRepository.hideEmptyLabels,
     )
 
     /**
-     * Unified UI state combining label enablement status and categorized label sections with
-     * their unfiltered assigned contact counts.
+     * Unified UI state combining label enablement status, empty-label visibility preference,
+     * and categorized label sections with their unfiltered assigned contact counts.
      */
     val uiState: StateFlow<LabelUiState> = combine(
         contactRepository.labelsEnabled,
+        contactRepository.hideEmptyLabels,
         categorizedLabelsFlow,
-    ) { labelsEnabled, categorized ->
+    ) { labelsEnabled, hideEmptyLabels, categorized ->
         LabelUiState(
             labelsEnabled = labelsEnabled,
+            hideEmptyLabels = hideEmptyLabels,
             activeLabels = categorized.activeLabels.map { it.toUiModel() },
             otherEventLabels = categorized.otherEventLabels.map { it.toUiModel() },
             hiddenLabels = categorized.hiddenLabels.map { it.toUiModel() },
@@ -85,6 +88,10 @@ class LabelViewModel @Inject constructor(
             is LabelIntent.SetLabelsEnabled -> {
                 setLabelsEnabled(intent.enabled)
             }
+
+            is LabelIntent.SetHideEmptyLabels -> {
+                setHideEmptyLabels(intent.hide)
+            }
         }
     }
 
@@ -114,6 +121,13 @@ class LabelViewModel @Inject constructor(
     private fun setLabelsEnabled(enabled: Boolean) = viewModelScope.launch {
         contactRepository.updateLabelsEnabled(enabled)
     }
+
+    /**
+     * Updates whether empty labels (0 assigned contacts) are hidden on the Labels screen.
+     */
+    private fun setHideEmptyLabels(hide: Boolean) = viewModelScope.launch {
+        contactRepository.updateHideEmptyLabels(hide)
+    }
 }
 
 sealed interface LabelIntent {
@@ -127,4 +141,6 @@ sealed interface LabelIntent {
     ) : LabelIntent
 
     data class SetLabelsEnabled(val enabled: Boolean) : LabelIntent
+
+    data class SetHideEmptyLabels(val hide: Boolean) : LabelIntent
 }

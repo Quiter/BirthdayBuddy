@@ -247,4 +247,38 @@ class GetCategorizedLabelsUseCaseTest {
         assertThat(result.ignoredLabels.first().assignedContacts).isEmpty()
         assertThat(result.totalLabeledContactsCount).isEqualTo(0)
     }
+
+    @Test
+    fun categorize_hidesEmptyLabelsAcrossAllSectionsWhenHideEmptyLabelsIsEnabled() = runTest {
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                birthday = LocalDate.of(1990, 5, 10),
+                labels = listOf("Family", "HiddenNonEmpty", "IgnoredNonEmpty"),
+            )
+        )
+        val configs = listOf(
+            LabelConfig(name = "Family", isSystem = false),
+            LabelConfig(name = "ActiveEmpty", isHiddenFromFilter = false, isIgnored = false, isSystem = false),
+            LabelConfig(name = "HiddenNonEmpty", isHiddenFromFilter = true, isIgnored = false, isSystem = false),
+            LabelConfig(name = "HiddenEmpty", isHiddenFromFilter = true, isIgnored = false, isSystem = false),
+            LabelConfig(name = "IgnoredNonEmpty", isHiddenFromFilter = false, isIgnored = true, isSystem = false),
+            LabelConfig(name = "IgnoredEmpty", isHiddenFromFilter = false, isIgnored = true, isSystem = false),
+        )
+
+        val result = useCase(
+            contacts = MutableStateFlow(contacts),
+            configs = MutableStateFlow(configs),
+            otherEventsEnabled = MutableStateFlow(false),
+            disabledOtherEventLabels = MutableStateFlow(emptySet()),
+            hideEmptyLabels = MutableStateFlow(true),
+        ).first()
+
+        assertThat(result.activeLabels.map { it.config.name }).containsExactly("Family")
+        assertThat(result.hiddenLabels.map { it.config.name }).containsExactly("HiddenNonEmpty")
+        assertThat(result.ignoredLabels.map { it.config.name }).containsExactly("IgnoredNonEmpty")
+        assertThat(result.totalLabeledContactsCount).isEqualTo(1)
+    }
 }

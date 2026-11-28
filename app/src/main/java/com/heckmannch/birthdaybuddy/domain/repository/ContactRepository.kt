@@ -15,6 +15,7 @@ interface ContactRepository {
     val showOtherEventsInHomeList: Flow<Boolean>
     val disabledOtherEventLabels: Flow<Set<String>>
     val labelsEnabled: Flow<Boolean>
+    val hideEmptyLabels: Flow<Boolean>
 
     /**
      * Emits an event whenever the system contacts provider detects a change in contacts.
@@ -43,4 +44,9 @@ interface ContactRepository {
      * Updates the global label-filtering toggle and refreshes the home screen widget defensively.
      */
     suspend fun updateLabelsEnabled(enabled: Boolean)
+
+    /**
+     * Updates whether empty labels (0 assigned contacts) are hidden on the Labels screen.
+     */
+    suspend fun updateHideEmptyLabels(hide: Boolean)
 }

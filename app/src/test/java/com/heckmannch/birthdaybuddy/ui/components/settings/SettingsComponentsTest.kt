@@ -1,6 +1,9 @@
 package com.heckmannch.birthdaybuddy.ui.components.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,6 +16,8 @@ import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.domain.model.ThemeMode
 import com.heckmannch.birthdaybuddy.ui.components.layout.LocalWindowSizeClass
 import com.heckmannch.birthdaybuddy.ui.screens.settings.SettingsContent
+import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.labels.LabelSettingsScreenContent
+import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.labels.LabelUiState
 import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.theme.ThemeSettingsScreenContent
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusExtraLarge
@@ -146,26 +151,28 @@ class SettingsComponentsTest {
     }
 
     @Test
-    fun settingsContent_directToggleAndDeepSubpageSearchWork() {
-        var labelsEnabled = true
+    fun settingsContent_deepSubpageSearchFindsLabelsAndThemeOptions() {
         composeRule.setContent {
             BirthdayBuddyTheme {
                 CompositionLocalProvider(LocalWindowSizeClass provides WindowSizeClass(360, 800)) {
-                    SettingsContent(
-                        labelsEnabled = labelsEnabled,
-                        onLabelsEnabledChanged = { labelsEnabled = it },
-                    )
+                    SettingsContent()
                 }
             }
         }
 
-        // Toggle labels directly on the overview screen
-        composeRule.onNodeWithText("Manage labels").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.waitForIdle()
-        assertThat(labelsEnabled).isFalse()
+        // Verify Manage labels is displayed as a menu entry on the overview screen
+        composeRule.onNodeWithText("Manage labels").performScrollTo().assertIsDisplayed()
 
-        // Open header search pill and search for a subpage setting ("AMOLED")
+        // Open header search pill and search for the new Labels subpage option ("Hide empty labels")
         composeRule.onNodeWithTag("open_search_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("search_field").performTextInput("empty")
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Hide empty labels", substring = true).assertIsDisplayed()
+
+        // Clear search and verify Theme subpage search ("AMOLED")
+        composeRule.onNodeWithTag("clear_search_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("search_field").performTextInput("AMOLED")
         composeRule.waitForIdle()
@@ -179,6 +186,37 @@ class SettingsComponentsTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("No matching settings found").assertIsDisplayed()
+    }
+
+    @Test
+    fun labelSettingsContent_togglesEnabledAndHideEmptyLabels() {
+        var uiState by mutableStateOf(LabelUiState(labelsEnabled = true, hideEmptyLabels = false))
+
+        composeRule.setContent {
+            BirthdayBuddyTheme {
+                LabelSettingsScreenContent(
+                    uiState = uiState,
+                    onLabelsEnabledChanged = { enabled ->
+                        uiState = uiState.copy(labelsEnabled = enabled)
+                    },
+                    onHideEmptyLabelsChanged = { hide ->
+                        uiState = uiState.copy(hideEmptyLabels = hide)
+                    },
+                )
+            }
+        }
+
+        // Both toggles are visible when label management is enabled
+        composeRule.onNodeWithText("Enable label management").assertIsDisplayed()
+        composeRule.onNodeWithText("Hide empty labels").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertThat(uiState.hideEmptyLabels).isTrue()
+
+        // Disabling label management folds away the hide empty labels option
+        composeRule.onNodeWithText("Enable label management").performClick()
+        composeRule.waitForIdle()
+        assertThat(uiState.labelsEnabled).isFalse()
+        composeRule.onNodeWithText("Hide empty labels").assertDoesNotExist()
     }
 
     @Test
