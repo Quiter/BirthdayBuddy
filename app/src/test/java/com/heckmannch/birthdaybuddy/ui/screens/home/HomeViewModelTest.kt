@@ -809,4 +809,21 @@ class HomeViewModelTest {
         assertThat(linkedAnniversaries.first().fullName).isEqualTo("Liv & Rolf Heckmann")
         assertThat(linkedAnniversaries.first().secondLookupKey).isEqualTo("k2")
     }
+
+    @Test
+    fun disablingLabelsEnabled_clearsActiveSelectedLabel() = runTest {
+        val labelsEnabledFlow = MutableStateFlow(true)
+        whenever(contactRepository.labelsEnabled).thenReturn(labelsEnabledFlow)
+
+        viewModel = createViewModel()
+        viewModel.onIntent(HomeIntent.LabelSelected("Familie"))
+
+        val selectedState = viewModel.uiState.first { it.selectedLabel == "Familie" }
+        assertThat(selectedState.selectedLabel).isEqualTo("Familie")
+
+        labelsEnabledFlow.value = false
+
+        val clearedState = viewModel.uiState.first { it.selectedLabel == null }
+        assertThat(clearedState.selectedLabel).isNull()
+    }
 }

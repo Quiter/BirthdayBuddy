@@ -123,6 +123,7 @@ fun BirthdayItem(
                         isToday = contact.isToday,
                         nextAge = contact.nextAge,
                         daysUntilNext = contact.daysUntilNext,
+                        style = style,
                         onEditBirthday = onOpenDatePicker,
                     )
                 }

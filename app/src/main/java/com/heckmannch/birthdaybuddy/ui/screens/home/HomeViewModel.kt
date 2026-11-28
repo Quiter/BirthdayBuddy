@@ -333,6 +333,23 @@ class HomeViewModel @Inject constructor(
                     onIntent(HomeIntent.SyncContacts())
                 }
         }
+
+        // Clear any active label chip selection when label management is disabled globally
+        viewModelScope.launch {
+            contactRepository.labelsEnabled
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (!enabled) {
+                        _userUiState.update { state ->
+                            if (state.selectedLabel != null) {
+                                state.copy(selectedLabel = null)
+                            } else {
+                                state
+                            }
+                        }
+                    }
+                }
+        }
     }
 
     /**

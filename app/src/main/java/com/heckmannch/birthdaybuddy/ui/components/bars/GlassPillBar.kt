@@ -30,6 +30,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,9 +63,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import kotlin.math.roundToInt
 
 /**
@@ -155,7 +161,7 @@ fun FloatingPillBar(
             ) {
                 BoxWithConstraints(modifier = Modifier.padding(horizontal = GlassPillDefaults.Inset)) {
                     val weights = pillLabelWeights(items.map { it.label }, maxWidth)
-                    val slots = remember { mutableStateMapOf<Int, IntRange>() }
+                    val slots = remember(items.size) { mutableStateMapOf<Int, IntRange>() }
 
                     SelectionIndicator(
                         span = slots[items.indexOfFirst { it.selected == true }],
@@ -296,5 +302,57 @@ private fun pillLabelWeights(labels: List<String>, width: Dp): List<Float>? {
             total <= width -> needed.map { (it + (width - total) / labels.size).value }
             else -> null
         }
+    }
+}
+
+@Preview(name = "3 Tabs (Labels Enabled)", showBackground = true)
+@Composable
+private fun FloatingPillBarPreview() {
+    BirthdayBuddyTheme {
+        FloatingPillBar(
+            items = listOf(
+                FloatingPillItem(
+                    icon = Icons.Default.Home,
+                    label = "Home",
+                    onClick = {},
+                    selected = true,
+                ),
+                FloatingPillItem(
+                    icon = Icons.Default.Person,
+                    label = "Labels",
+                    onClick = {},
+                    selected = false,
+                ),
+                FloatingPillItem(
+                    icon = Icons.Default.Settings,
+                    label = "Settings",
+                    onClick = {},
+                    selected = false,
+                ),
+            ),
+        )
+    }
+}
+
+@Preview(name = "2 Tabs (Labels Disabled)", showBackground = true)
+@Composable
+private fun FloatingPillBarWithoutLabelsPreview() {
+    BirthdayBuddyTheme {
+        FloatingPillBar(
+            items = listOf(
+                FloatingPillItem(
+                    icon = Icons.Default.Home,
+                    label = "Home",
+                    onClick = {},
+                    selected = true,
+                ),
+                FloatingPillItem(
+                    icon = Icons.Default.Settings,
+                    label = "Settings",
+                    onClick = {},
+                    selected = false,
+                ),
+            ),
+        )
     }
 }
