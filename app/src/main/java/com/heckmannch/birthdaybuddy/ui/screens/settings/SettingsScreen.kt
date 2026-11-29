@@ -2,7 +2,6 @@ package com.heckmannch.birthdaybuddy.ui.screens.settings
 
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
@@ -49,9 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -86,8 +81,6 @@ import com.heckmannch.birthdaybuddy.ui.components.settings.rememberSettingsSearc
 import com.heckmannch.birthdaybuddy.ui.components.settings.settingsPageBackground
 import com.heckmannch.birthdaybuddy.ui.components.settings.verticalScrollFade
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
-import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusSmall
-import com.heckmannch.birthdaybuddy.ui.theme.IconSizeLarge
 import com.heckmannch.birthdaybuddy.ui.theme.SettingsContentMaxWidth
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingLarge
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNone
@@ -407,20 +400,6 @@ private fun DataSettingsSection(onOpenTab: (SettingsTab) -> Unit) {
 private fun AboutSettingsSection(onOpenTab: (SettingsTab) -> Unit) {
     SettingsSection(title = stringResource(R.string.settings_section_about)) {
         SettingsGroup {
-            SettingsItem(
-                onClick = { onOpenTab(SettingsTab.ABOUT) },
-                title = stringResource(R.string.app_name),
-                subtitle = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                leadingContent = {
-                    Image(
-                        painter = painterResource(R.drawable.ic_app_logo),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(IconSizeLarge)
-                            .clip(RoundedCornerShape(CornerRadiusSmall)),
-                    )
-                },
-            )
             SettingsSubpageLink(tab = SettingsTab.ABOUT, onOpenTab = onOpenTab)
         }
     }
