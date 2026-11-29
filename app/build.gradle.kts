@@ -19,8 +19,8 @@ android {
         applicationId = "com.heckmannch.birthdaybuddy"
         minSdk = 28
         targetSdk = 37
-        versionCode = 54
-        versionName = "2.18.1.6"
+        versionCode = 55
+        versionName = "2.18.2"
 
         testInstrumentationRunner = "com.heckmannch.birthdaybuddy.HiltTestRunner"
     }
