@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,13 +31,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -128,6 +135,28 @@ fun AppTopHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    // A search bar restored already open (e.g., returning from a detail pane) stays open without
+    // unexpectedly re-opening the keyboard until it is closed and opened anew.
+    var restoredOpen by remember { mutableStateOf(isSearchActive) }
+    var wasSearchActive by remember { mutableStateOf(isSearchActive) }
+    var fieldFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isSearchActive) {
+        if (isSearchActive) {
+            wasSearchActive = true
+        } else {
+            restoredOpen = false
+            if (wasSearchActive) {
+                wasSearchActive = false
+                if (fieldFocused) {
+                    focusManager.clearFocus()
+                }
+                keyboardController?.hide()
+            }
+        }
+    }
 
     if (isSearchActive) {
         BackHandler {
@@ -157,7 +186,14 @@ fun AppTopHeader(
                 modifier = Modifier.fillMaxWidth(),
             ) { active ->
                 if (active) {
-                    val focusManager = LocalFocusManager.current
+                    val shouldRequestFocus = remember { !restoredOpen }
+                    LaunchedEffect(isSearchActive, shouldRequestFocus, focusRequester) {
+                        if (isSearchActive && shouldRequestFocus) {
+                            focusRequester.requestFocus()
+                            keyboardController?.show()
+                        }
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -170,6 +206,7 @@ fun AppTopHeader(
                             modifier = Modifier
                                 .weight(1f)
                                 .focusRequester(focusRequester)
+                                .onFocusChanged { fieldFocused = it.hasFocus }
                                 .testTag("search_field"),
                             placeholder = { Text(searchPlaceholder) },
                             singleLine = true,
@@ -178,7 +215,10 @@ fun AppTopHeader(
                                 imeAction = ImeAction.Search
                             ),
                             keyboardActions = KeyboardActions(
-                                onSearch = { focusManager.clearFocus() }
+                                onSearch = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                }
                             ),
                             leadingIcon = {
                                 Icon(
@@ -221,7 +261,7 @@ fun AppTopHeader(
                             modifier = Modifier.testTag("close_search_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = Icons.Rounded.SearchOff,
                                 contentDescription = stringResource(R.string.cd_close_search),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
