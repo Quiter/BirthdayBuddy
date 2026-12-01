@@ -127,6 +127,9 @@ private fun HomeMainContent(
     LaunchedEffect(isCompactDetailOpen) {
         onDetailOpenChanged(isCompactDetailOpen)
     }
+    LaunchedEffect(homeState.selectedContactId) {
+        homeState.clearNewlyAddedIdeaId()
+    }
     DisposableEffect(Unit) {
         onDispose { onDetailOpenChanged(false) }
     }

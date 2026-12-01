@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,8 @@ import java.time.Year
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
+private const val MIN_PICKER_YEAR = 1900
+
 /**
  * Modular custom wheel-style birthday picker dialog supporting optional birth-year selection.
  *
@@ -83,14 +86,50 @@ fun BirthdayDatePickerDialog(
     val today = remember { LocalDate.now() }
     val initialLocalDate = initialDate ?: today
 
-    var includeYear by remember { mutableStateOf(initialDate?.hasYear ?: false) }
-    var selectedDay by remember { mutableIntStateOf(initialLocalDate.dayOfMonth) }
-    var selectedMonth by remember { mutableIntStateOf(initialLocalDate.monthValue) }
-    var selectedYear by remember { mutableIntStateOf(if (initialLocalDate.hasYear) initialLocalDate.year else today.year) }
+    // Ensure the wheel range always covers the default [MIN_PICKER_YEAR..today.year] span
+    // as well as any pre-existing contact birth year outside that span so selectedYear
+    // can never fall outside the wheel's representable range.
+    val minYear = remember(initialLocalDate) {
+        if (initialLocalDate.hasYear) {
+            minOf(MIN_PICKER_YEAR, initialLocalDate.year)
+        } else {
+            MIN_PICKER_YEAR
+        }
+    }
+    val maxYear = remember(initialLocalDate, today) {
+        if (initialLocalDate.hasYear) {
+            maxOf(today.year, initialLocalDate.year)
+        } else {
+            today.year
+        }
+    }
+
+    var includeYear by rememberSaveable(initialDate) {
+        mutableStateOf(initialDate?.hasYear ?: false)
+    }
+    var selectedDay by rememberSaveable(initialDate) {
+        mutableIntStateOf(initialLocalDate.dayOfMonth)
+    }
+    var selectedMonth by rememberSaveable(initialDate) {
+        mutableIntStateOf(initialLocalDate.monthValue)
+    }
+    var selectedYear by rememberSaveable(initialDate) {
+        val rawYear = if (initialLocalDate.hasYear) initialLocalDate.year else today.year
+        mutableIntStateOf(rawYear.coerceIn(minYear, maxYear))
+    }
+
+    LaunchedEffect(minYear, maxYear) {
+        val clampedYear = selectedYear.coerceIn(minYear, maxYear)
+        if (selectedYear != clampedYear) {
+            selectedYear = clampedYear
+        }
+    }
+
+    val safeSelectedYear = selectedYear.coerceIn(minYear, maxYear)
 
     // Bestimme die maximale Anzahl an Tagen im Monat basierend auf Monat und Jahr (Schaltjahr-sicher)
-    val maxDays = remember(selectedMonth, selectedYear, includeYear) {
-        val yearVal = if (includeYear) selectedYear else NO_YEAR_MARKER
+    val maxDays = remember(selectedMonth, safeSelectedYear, includeYear) {
+        val yearVal = if (includeYear) safeSelectedYear else NO_YEAR_MARKER
         val monthEnum = Month.of(selectedMonth)
         monthEnum.length(Year.isLeap(yearVal.toLong()))
     }
@@ -108,8 +147,8 @@ fun BirthdayDatePickerDialog(
 
     // Dynamischer, lokalisierter Titel der aktuellen Selektion (z.B. "2. Juni" / "2. Juni 1989")
     val formattedDateText =
-        remember(selectedDay, selectedMonth, selectedYear, includeYear, locale) {
-            val yearVal = if (includeYear) selectedYear else NO_YEAR_MARKER
+        remember(selectedDay, selectedMonth, safeSelectedYear, includeYear, locale) {
+            val yearVal = if (includeYear) safeSelectedYear else NO_YEAR_MARKER
             val monthEnum = Month.of(selectedMonth)
             val maxDaysForMonth = monthEnum.length(Year.isLeap(yearVal.toLong()))
             val safeDay = selectedDay.coerceIn(1, maxDaysForMonth)
@@ -198,14 +237,16 @@ fun BirthdayDatePickerDialog(
                     )
 
                     if (includeYear) {
-                        val years = remember { (1900..today.year).map { it.toString() } }
+                        val years = remember(minYear, maxYear) {
+                            (minYear..maxYear).map { it.toString() }
+                        }
                         Spacer(modifier = Modifier.width(SpacingSmall))
 
                         // Jahr-Walze
                         WheelPicker(
                             items = years,
-                            selectedIndex = (selectedYear - 1900).coerceIn(0, years.size - 1),
-                            onIndexSelected = { selectedYear = 1900 + it },
+                            selectedIndex = (safeSelectedYear - minYear).coerceIn(0, years.lastIndex),
+                            onIndexSelected = { selectedYear = minYear + it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -241,7 +282,7 @@ fun BirthdayDatePickerDialog(
                     Spacer(modifier = Modifier.width(SpacingSmall))
                     TextButton(
                         onClick = {
-                            val finalYear = if (includeYear) selectedYear else NO_YEAR_MARKER
+                            val finalYear = if (includeYear) safeSelectedYear else NO_YEAR_MARKER
                             val monthEnum = Month.of(selectedMonth)
                             val maxDaysForMonth = monthEnum.length(Year.isLeap(finalYear.toLong()))
                             val safeDay = selectedDay.coerceIn(1, maxDaysForMonth)

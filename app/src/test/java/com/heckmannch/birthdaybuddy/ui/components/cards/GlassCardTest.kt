@@ -171,6 +171,125 @@ class GlassCardTest {
     }
 
     @Test
+    fun labelCard_togglingHideOnIgnoredLabel_keepsNotificationsAndWidgetDisabled() {
+        var currentLabel by mutableStateOf(
+            LabelManagementModel(
+                name = "Spam",
+                isHiddenFromFilter = false,
+                isIgnored = true,
+                isSystem = false,
+                notificationsEnabled = false,
+                showInWidget = false
+            )
+        )
+        val emittedConfigs = mutableListOf<LabelManagementModel>()
+
+        composeRule.setContent {
+            BirthdayBuddyTheme {
+                LabelCard(
+                    label = currentLabel,
+                    isActive = false,
+                    contactsCount = 1,
+                    onSelectLabel = {},
+                    onConfigChanged = { name, hidden, ignored, isSystem, notifications, showInWidget ->
+                        val updated = LabelManagementModel(
+                            name = name,
+                            isHiddenFromFilter = hidden,
+                            isIgnored = ignored,
+                            isSystem = isSystem,
+                            notificationsEnabled = notifications,
+                            showInWidget = showInWidget
+                        )
+                        emittedConfigs.add(updated)
+                        currentLabel = updated
+                    }
+                )
+            }
+        }
+
+        val hideChipMatcher = androidx.compose.ui.test.hasText("Hide") and
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+                androidx.compose.ui.semantics.SemanticsProperties.Selected
+            )
+
+        // Expand granular controls
+        composeRule.onNodeWithContentDescription("Show details").performClick()
+        composeRule.waitForIdle()
+
+        // Toggle Hide ON while label is ignored -> notifications and widget remain false
+        composeRule.onNode(hideChipMatcher).performClick()
+        composeRule.waitForIdle()
+
+        // Toggle Hide OFF while label is still ignored -> notifications and widget MUST still remain false
+        composeRule.onNode(hideChipMatcher).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(emittedConfigs).hasSize(2)
+        assertThat(emittedConfigs[0].isHiddenFromFilter).isTrue()
+        assertThat(emittedConfigs[0].isIgnored).isTrue()
+        assertThat(emittedConfigs[0].notificationsEnabled).isFalse()
+        assertThat(emittedConfigs[0].showInWidget).isFalse()
+
+        assertThat(emittedConfigs[1].isHiddenFromFilter).isFalse()
+        assertThat(emittedConfigs[1].isIgnored).isTrue()
+        assertThat(emittedConfigs[1].notificationsEnabled).isFalse()
+        assertThat(emittedConfigs[1].showInWidget).isFalse()
+    }
+
+    @Test
+    fun labelCard_togglingHideOnNonIgnoredLabel_preservesExistingNotificationsAndWidgetValues() {
+        var currentLabel by mutableStateOf(
+            LabelManagementModel(
+                name = "Work",
+                isHiddenFromFilter = false,
+                isIgnored = false,
+                isSystem = false,
+                notificationsEnabled = false,
+                showInWidget = true
+            )
+        )
+        val emittedConfigs = mutableListOf<LabelManagementModel>()
+        val hideChipMatcher = androidx.compose.ui.test.hasText("Hide") and
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+                androidx.compose.ui.semantics.SemanticsProperties.Selected
+            )
+
+        composeRule.setContent {
+            BirthdayBuddyTheme {
+                LabelCard(
+                    label = currentLabel,
+                    isActive = false,
+                    contactsCount = 4,
+                    onSelectLabel = {},
+                    onConfigChanged = { name, hidden, ignored, isSystem, notifications, showInWidget ->
+                        val updated = LabelManagementModel(
+                            name = name,
+                            isHiddenFromFilter = hidden,
+                            isIgnored = ignored,
+                            isSystem = isSystem,
+                            notificationsEnabled = notifications,
+                            showInWidget = showInWidget
+                        )
+                        emittedConfigs.add(updated)
+                        currentLabel = updated
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Show details").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hideChipMatcher).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(emittedConfigs).hasSize(1)
+        assertThat(emittedConfigs[0].isHiddenFromFilter).isTrue()
+        assertThat(emittedConfigs[0].notificationsEnabled).isFalse()
+        assertThat(emittedConfigs[0].showInWidget).isTrue()
+    }
+
+    @Test
     fun settingsItemAndGlassCard_supportClickableNavigationAndExpansion() {
         var navigated = false
         var expanded by mutableStateOf(false)

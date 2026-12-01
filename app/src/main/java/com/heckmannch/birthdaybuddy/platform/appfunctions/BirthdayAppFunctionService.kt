@@ -333,7 +333,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      * `getContactBirthday` before calling this function.
      *
      * @param contactId Unique contact lookup key obtained from a prior call.
-     * @param year Birth year (1–9999), or null to leave the year unset.
+     * @param year Birth year (1900 to current year), or null to leave the year unset.
      * @param month Month of the birthday (1 = January, 12 = December). Must be in 1–12.
      * @param day Day of the birthday (1–31). Must be a valid day for the given month.
      * @return A [PendingIntent] that opens the contact's edit screen inside BirthdayBuddy.
@@ -350,9 +350,10 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
     ): PendingIntent = withContext(ioDispatcher) {
         requireContactsPermission()
 
-        if (year != null && year !in 1..9999) {
+        val currentYear = clock.nowLocalDate().year
+        if (year != null && year !in MIN_BIRTH_YEAR..currentYear) {
             throw AppFunctionInvalidArgumentException(
-                errorMessage = "Invalid year $year: must be between 1 and 9999",
+                errorMessage = "Invalid year $year: must be between $MIN_BIRTH_YEAR and $currentYear",
             )
         }
 
@@ -418,6 +419,11 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
         isAppPackageInstalled(pm, packageName)
 
     companion object {
+        /**
+         * Earliest supported birth year matching the in-app birthday picker wheel range.
+         */
+        internal const val MIN_BIRTH_YEAR: Int = 1900
+
         /**
          * Supported WhatsApp package names in priority order:
          * standard WhatsApp (`com.whatsapp`), followed by WhatsApp Business (`com.whatsapp.w4b`).

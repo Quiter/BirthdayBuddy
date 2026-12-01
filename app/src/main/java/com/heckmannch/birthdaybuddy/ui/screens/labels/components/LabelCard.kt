@@ -114,8 +114,8 @@ internal fun LabelCard(
                             newHidden,
                             label.isIgnored,
                             label.isSystem,
-                            !newHidden,
-                            !newHidden
+                            !label.isIgnored && label.notificationsEnabled,
+                            !label.isIgnored && label.showInWidget
                         )
                     },
                     label = { Text(stringResource(R.string.labels_action_hide)) },

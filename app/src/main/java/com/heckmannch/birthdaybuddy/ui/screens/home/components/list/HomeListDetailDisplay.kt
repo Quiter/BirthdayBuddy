@@ -248,6 +248,7 @@ fun HomeListDetailDisplay(
                         onClose = {
                             backStack.removeLastOrNull()
                         },
+                        onNewlyAddedIdeaFocused = homeState::clearNewlyAddedIdeaId,
                         contentPadding = detailPadding,
                         modifier = Modifier.fillMaxSize(),
                     )

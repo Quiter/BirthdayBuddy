@@ -517,15 +517,28 @@ class BirthdayAppFunctionServiceTest {
     }
 
     @Test
-    fun `addBirthdayToContact throws InvalidArgumentException when year exceeds 9999`() = runTest {
+    fun `addBirthdayToContact throws InvalidArgumentException when year is below 1900`() = runTest {
         val result = runCatching {
-            service.addBirthdayToContact(contactId = "key1", year = 10000, month = 5, day = 15)
+            service.addBirthdayToContact(contactId = "key1", year = 1899, month = 5, day = 15)
         }
 
         assertThat(result.isFailure).isTrue()
         val exception = result.exceptionOrNull()
         assertThat(exception).isInstanceOf(AppFunctionInvalidArgumentException::class.java)
-        assertThat(exception?.message).contains("Invalid year 10000")
+        assertThat(exception?.message).contains("Invalid year 1899")
+    }
+
+    @Test
+    fun `addBirthdayToContact throws InvalidArgumentException when year exceeds current year`() = runTest {
+        val nextYear = clock.currentDate.year + 1
+        val result = runCatching {
+            service.addBirthdayToContact(contactId = "key1", year = nextYear, month = 5, day = 15)
+        }
+
+        assertThat(result.isFailure).isTrue()
+        val exception = result.exceptionOrNull()
+        assertThat(exception).isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        assertThat(exception?.message).contains("Invalid year $nextYear")
     }
 
     @Test
@@ -550,23 +563,25 @@ class BirthdayAppFunctionServiceTest {
     }
 
     @Test
-    fun `addBirthdayToContact succeeds for valid year range`() = runTest {
+    fun `addBirthdayToContact succeeds for valid year range including boundaries`() = runTest {
         val contact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 5)
         coEvery { contactRepository.getAllContactsImmediate() } returns listOf(contact)
 
-        val pendingIntent = service.addBirthdayToContact(
-            contactId = "key1",
-            year = 1995,
-            month = 7,
-            day = 20,
-        )
+        for (validYear in listOf(BirthdayAppFunctionService.MIN_BIRTH_YEAR, 1995, clock.currentDate.year)) {
+            val pendingIntent = service.addBirthdayToContact(
+                contactId = "key1",
+                year = validYear,
+                month = 7,
+                day = 20,
+            )
 
-        val shadowIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
-        assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_CONTACT_ID)).isEqualTo("key1")
-        assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_YEAR, -1)).isEqualTo(1995)
-        assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, -1)).isEqualTo(7)
-        assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_DAY, -1)).isEqualTo(20)
-        assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)).isNotEmpty()
+            val shadowIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
+            assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_CONTACT_ID)).isEqualTo("key1")
+            assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_YEAR, -1)).isEqualTo(validYear)
+            assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, -1)).isEqualTo(7)
+            assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_DAY, -1)).isEqualTo(20)
+            assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)).isNotEmpty()
+        }
     }
 
     @Test

@@ -49,6 +49,19 @@ class HomeState(
     }
 
     /**
+     * Clears [newlyAddedIdeaId] after the target gift idea input has consumed its initial focus
+     * request or when leaving the active detail context.
+     *
+     * @param ideaId Optional specific idea ID to clear; when non-null, clears only if it still
+     *   matches the currently pending [newlyAddedIdeaId].
+     */
+    fun clearNewlyAddedIdeaId(ideaId: String? = null) {
+        if (ideaId == null || newlyAddedIdeaId == ideaId) {
+            newlyAddedIdeaId = null
+        }
+    }
+
+    /**
      * Scrollt die Liste zum Anfang.
      */
     fun scrollToTop(

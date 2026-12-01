@@ -152,6 +152,7 @@ private val HeaderBandShape = RoundedCornerShape(
  * @param newlyAddedIdeaId ID of a newly created gift idea to auto-focus, or `null`.
  * @param actions Bundled [HomeActions] callbacks for contact, birthday, and gift interactions.
  * @param onClose Callback invoked when the user dismisses the detail pane.
+ * @param onNewlyAddedIdeaFocused Callback invoked once the newly added gift idea has consumed its focus request.
  * @param modifier Optional [Modifier] applied to the outer container.
  * @param contentPadding Scaffold and system bar insets keeping the pane clear of top/bottom bars.
  */
@@ -162,6 +163,7 @@ fun BirthdayDetailPane(
     actions: HomeActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onNewlyAddedIdeaFocused: (String) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(SpacingNone),
 ) {
     val focusManager = LocalFocusManager.current
@@ -277,6 +279,7 @@ fun BirthdayDetailPane(
                             contact = contact,
                             accentColor = accentColor,
                             newlyAddedIdeaId = newlyAddedIdeaId,
+                            onNewlyAddedIdeaFocused = onNewlyAddedIdeaFocused,
                             actions = actions,
                         ) { focusManager.clearFocus() }
                     }
@@ -745,6 +748,7 @@ private fun DetailGiftIdeasCard(
     contact: ContactUiModel,
     accentColor: Color,
     newlyAddedIdeaId: String?,
+    onNewlyAddedIdeaFocused: (String) -> Unit,
     actions: HomeActions,
     onClearFocus: () -> Unit,
 ) {
@@ -832,6 +836,7 @@ private fun DetailGiftIdeasCard(
                         onClearFocus()
                     }
                 },
+                onNewlyAddedIdeaFocused = onNewlyAddedIdeaFocused,
             )
         }
     }
