@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality-checks:
+    name: Unit Tests, Roborazzi & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 and 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: |
+            17
+            21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run Unit Tests, Roborazzi Verification, and Lint
+        run: ./gradlew testDebugUnitTest verifyRoborazziDebug lintDebug
+
+      - name: Upload Verification Reports on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-verification-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+            app/build/outputs/roborazzi/
+            app/src/test/snapshots/images/*_compare.png
+            app/src/test/snapshots/images/*_actual.png
+          if-no-files-found: ignore
+          retention-days: 7
