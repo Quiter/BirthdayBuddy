@@ -17,14 +17,17 @@ import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
+import com.heckmannch.birthdaybuddy.ui.navigation.AppAction
 import com.heckmannch.birthdaybuddy.util.Clock
 import com.heckmannch.birthdaybuddy.util.IntentExtras
+import com.heckmannch.birthdaybuddy.util.IntentParser
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -136,10 +139,16 @@ class BirthdayAppFunctionServiceTest {
 
     @Before
     fun setUp() {
+        IntentParser.resetTokensForTesting()
         every { permissionChecker.hasContactsPermission() } returns true
         coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(labelsEnabled = true)
         every { contactRepository.labelConfigs } returns flowOf(emptyList())
         service = TestBirthdayAppFunctionService()
+    }
+
+    @After
+    fun tearDown() {
+        IntentParser.resetTokensForTesting()
     }
 
     // ---- getUpcomingBirthdays ----------------------------------------------------------------
@@ -537,6 +546,7 @@ class BirthdayAppFunctionServiceTest {
             .isEqualTo(NO_YEAR_MARKER)
         assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, -1)).isEqualTo(2)
         assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_DAY, -1)).isEqualTo(29)
+        assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)).isNotEmpty()
     }
 
     @Test
@@ -556,6 +566,59 @@ class BirthdayAppFunctionServiceTest {
         assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_YEAR, -1)).isEqualTo(1995)
         assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, -1)).isEqualTo(7)
         assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_DAY, -1)).isEqualTo(20)
+        assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)).isNotEmpty()
+    }
+
+    @Test
+    fun `addBirthdayToContact attaches single-use launch token accepted once by IntentParser`() =
+        runTest {
+            val contact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 5)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(contact)
+
+            val pendingIntent = service.addBirthdayToContact(
+                contactId = "key1",
+                year = 1995,
+                month = 7,
+                day = 20,
+            )
+
+            val shadowIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
+            val token = shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)
+            assertThat(token).isNotEmpty()
+
+            // First parse authenticates and consumes the single-use token
+            val parsedAction = IntentParser.parse(shadowIntent)
+            assertThat(parsedAction).isEqualTo(
+                AppAction.OpenBirthdayPicker(
+                    contactLookupKey = "key1",
+                    year = 1995,
+                    month = 7,
+                    day = 20,
+                )
+            )
+
+            // Replaying the same intent must be rejected
+            assertThat(IntentParser.parse(shadowIntent)).isNull()
+        }
+
+    @Test
+    fun `addBirthdayToContact issues unique launch tokens per invocation`() = runTest {
+        val contact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 5)
+        coEvery { contactRepository.getAllContactsImmediate() } returns listOf(contact)
+
+        // Read firstToken before the second call because FLAG_UPDATE_CURRENT updates the
+        // PendingIntent's underlying Intent extras in place for the same requestCode.
+        val firstToken = org.robolectric.Shadows.shadowOf(
+            service.addBirthdayToContact(contactId = "key1", year = 1995, month = 7, day = 20)
+        ).savedIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)
+
+        val secondToken = org.robolectric.Shadows.shadowOf(
+            service.addBirthdayToContact(contactId = "key1", year = 1995, month = 7, day = 20)
+        ).savedIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)
+
+        assertThat(firstToken).isNotEmpty()
+        assertThat(secondToken).isNotEmpty()
+        assertThat(firstToken).isNotEqualTo(secondToken)
     }
 
     // ---- Contacts permission revoked --------------------------------------------------------

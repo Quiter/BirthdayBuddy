@@ -312,6 +312,7 @@ internal fun HomeScreenContent(
         val edit = uiState.pendingBirthdayEdit
         BirthdayDatePickerDialog(
             initialDate = edit.initialDate,
+            contactName = edit.contactName,
             onDismissRequest = {
                 onIntent(HomeIntent.DismissBirthdayPicker)
             },

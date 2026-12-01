@@ -501,6 +501,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("c1")
+        assertThat(edit.contactName).isEqualTo("Max Mustermann")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(1995, 8, 29))
         assertThat(edit.initialDate.hasYear).isTrue()
     }
@@ -530,6 +531,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("c2")
+        assertThat(edit.contactName).isEqualTo("Erika Mustermann")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(NO_YEAR_MARKER, 12, 25))
         assertThat(edit.initialDate.hasYear).isFalse()
     }
@@ -559,6 +561,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("123")
+        assertThat(edit.contactName).isEqualTo("John Doe")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(2000, 5, 10))
     }
 
@@ -636,6 +639,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("c_leap")
+        assertThat(edit.contactName).isEqualTo("Leap Day Baby")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(NO_YEAR_MARKER, 2, 29))
         assertThat(edit.initialDate.dayOfMonth).isEqualTo(29)
         assertThat(edit.initialDate.hasYear).isFalse()

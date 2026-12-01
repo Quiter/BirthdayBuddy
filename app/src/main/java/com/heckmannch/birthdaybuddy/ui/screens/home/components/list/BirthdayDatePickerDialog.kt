@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
@@ -48,6 +49,7 @@ import com.heckmannch.birthdaybuddy.ui.theme.AlphaSurfaceContainerHigh
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BorderWidthThin
 import com.heckmannch.birthdaybuddy.ui.theme.ElevationHigh
+import com.heckmannch.birthdaybuddy.ui.theme.SpacingExtraSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingLarge
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
@@ -60,14 +62,23 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
 /**
- * Ein modularer, maßgeschneiderter Premium-DatePickerDialog in Walzen-Optik (Wheel-Picker),
- * der die optionale Eingabe des Geburtsjahres ermöglicht.
+ * Modular custom wheel-style birthday picker dialog supporting optional birth-year selection.
+ *
+ * Displays the resolved [contactName] above the dynamic date header when provided so the user
+ * can always verify which contact's birthday is being modified.
+ *
+ * @param initialDate Initially selected birthday date, or `null` to default to today.
+ * @param onDismissRequest Callback invoked when the dialog is dismissed.
+ * @param onDateSelected Callback invoked with the confirmed [LocalDate] (using [NO_YEAR_MARKER]
+ *   when year selection is disabled).
+ * @param contactName Optional resolved display name of the target contact shown in the header.
  */
 @Composable
 fun BirthdayDatePickerDialog(
     initialDate: LocalDate?,
     onDismissRequest: () -> Unit,
     onDateSelected: (LocalDate) -> Unit,
+    contactName: String? = null,
 ) {
     val today = remember { LocalDate.now() }
     val initialLocalDate = initialDate ?: today
@@ -140,6 +151,17 @@ fun BirthdayDatePickerDialog(
                     .fillMaxWidth()
                     .padding(SpacingLarge)
             ) {
+                if (!contactName.isNullOrBlank()) {
+                    Text(
+                        text = contactName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = SpacingExtraSmall)
+                    )
+                }
+
                 // Dynamischer Header
                 Text(
                     text = formattedDateText,
@@ -339,6 +361,7 @@ private fun BirthdayDatePickerDialogPreview() {
     BirthdayBuddyTheme {
         BirthdayDatePickerDialog(
             initialDate = LocalDate.of(1990, 5, 15),
+            contactName = "Anna Schmidt",
             onDismissRequest = {},
             onDateSelected = {}
         )

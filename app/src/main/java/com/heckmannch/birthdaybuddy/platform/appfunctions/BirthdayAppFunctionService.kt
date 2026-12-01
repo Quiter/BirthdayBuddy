@@ -38,6 +38,7 @@ import com.heckmannch.birthdaybuddy.platform.appfunctions.model.ContactBirthday
 import com.heckmannch.birthdaybuddy.platform.appfunctions.model.UpcomingBirthday
 import com.heckmannch.birthdaybuddy.util.Clock
 import com.heckmannch.birthdaybuddy.util.IntentExtras
+import com.heckmannch.birthdaybuddy.util.IntentParser
 import com.heckmannch.birthdaybuddy.util.MessengerIntentBuilder
 import com.heckmannch.birthdaybuddy.util.hasYear
 import com.heckmannch.birthdaybuddy.util.isPackageInstalled as isAppPackageInstalled
@@ -381,8 +382,14 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
                         "Obtain a valid contactId from getUpcomingBirthdays or getContactBirthday.",
             )
 
-        // Deep-link into MainActivity with the contact's ID so the edit screen opens.
-        // MainActivity resolves APPFN_CONTACT_ID and APPFN_BIRTHDAY_* to pre-fill the picker.
+        // Deep-link into MainActivity with the contact's ID and a single-use launch token so
+        // IntentParser authenticates this PendingIntent and rejects external spoofed intents.
+        val launchToken = IntentParser.issueAppFunctionToken(
+            contactId = contactId,
+            year = year,
+            month = month,
+            day = day,
+        )
         val intent = Intent(this@BirthdayAppFunctionService, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -391,6 +398,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
             putExtra(IntentExtras.APPFN_BIRTHDAY_YEAR, year ?: NO_YEAR_MARKER)
             putExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, month)
             putExtra(IntentExtras.APPFN_BIRTHDAY_DAY, day)
+            putExtra(IntentExtras.APPFN_LAUNCH_TOKEN, launchToken)
         }
 
         PendingIntent.getActivity(

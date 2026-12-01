@@ -4,11 +4,18 @@ import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 
 /**
- * Hält ausstehende Bearbeitungsanfragen für Geburtstage (z. B. via AppFunctions Deep-Link).
+ * Holds pending birthday edit requests (e.g. triggered from the contact list, detail pane,
+ * or an authenticated AppFunctions deep link).
+ *
+ * @property contactId Unique system contact ID whose birthday will be updated.
+ * @property contactName Resolved display name of the contact displayed in the picker header
+ *   so the user can clearly verify which contact is being edited.
+ * @property initialDate Initial date pre-selected in the birthday picker dialog.
  */
 @Immutable
 data class PendingBirthdayEdit(
     val contactId: String,
+    val contactName: String,
     val initialDate: LocalDate,
 )
 

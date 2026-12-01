@@ -596,6 +596,7 @@ class HomeViewModel @Inject constructor(
                             it.copy(
                                 pendingBirthdayEdit = PendingBirthdayEdit(
                                     contactId = contact.contactId,
+                                    contactName = contact.fullName,
                                     initialDate = initialDate
                                 )
                             )
