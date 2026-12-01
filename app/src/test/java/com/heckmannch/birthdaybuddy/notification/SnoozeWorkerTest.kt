@@ -12,6 +12,7 @@ import com.heckmannch.birthdaybuddy.domain.model.PendingNotification
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.NotificationRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
+import com.heckmannch.birthdaybuddy.domain.util.NotificationKeyUtils
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -367,5 +368,167 @@ class SnoozeWorkerTest {
             // Assert
             assertThat(result).isEqualTo(ListenableWorker.Result.success())
             verify(exactly = 1) { android.util.Log.w(any(), any<String>()) }
+        }
+
+    @Test
+    fun `doWork - loads lookupKeys primarily from repository by pendingId without EXTRA_LOOKUP_KEYS in Data`() =
+        runTest {
+            val customEncodedKey = NotificationKeyUtils.encodeKey(
+                lookupKey = "contact_custom",
+                eventType = EventType.CUSTOM,
+                customEventKey = "custom_event:Taufe",
+            )
+            val inputData = Data.Builder()
+                .putInt(NotificationActions.EXTRA_PENDING_ID, 200)
+                .putString(NotificationActions.EXTRA_EVENT_TYPE, EventType.CUSTOM.name)
+                .build()
+            every { workerParams.inputData } returns inputData
+
+            coEvery { notificationRepository.getPendingNotificationById(200) } returns PendingNotification(
+                contactLookupKeys = listOf(customEncodedKey),
+                daysBefore = 3,
+                year = 2026,
+                isDone = false,
+                id = 200,
+            )
+            val contacts = listOf(
+                Contact(contactId = "1", lookupKey = "contact_custom", fullName = "Clara"),
+                Contact(contactId = "2", lookupKey = "contact_other", fullName = "Other"),
+            )
+            coEvery { contactRepository.getAllContactsImmediate() } returns contacts
+
+            val result = createWorker().doWork()
+
+            assertThat(result).isEqualTo(ListenableWorker.Result.success())
+            coVerify(exactly = 1) { notificationRepository.getPendingNotificationById(200) }
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(contacts[0]),
+                    daysBefore = 3,
+                    pendingId = 200,
+                    eventType = EventType.CUSTOM,
+                    customEventKey = "custom_event:Taufe",
+                )
+            }
+        }
+
+    @Test
+    fun `doWork - handles large contact group loaded from repository without EXTRA_LOOKUP_KEYS in Data`() =
+        runTest {
+            // 300 contacts with long keys (> 15 KB total), stored in Room rather than WorkManager Data
+            val largeKeys = (1..300).map { idx ->
+                "large_group_lookup_key_${idx}_" + "a".repeat(32)
+            }
+            val contacts = largeKeys.mapIndexed { idx, key ->
+                Contact(contactId = idx.toString(), lookupKey = key, fullName = "Contact $idx")
+            }
+
+            val inputData = Data.Builder()
+                .putInt(NotificationActions.EXTRA_DAYS_BEFORE, 0)
+                .putInt(NotificationActions.EXTRA_PENDING_ID, 201)
+                .putString(NotificationActions.EXTRA_EVENT_TYPE, EventType.BIRTHDAY.name)
+                .build()
+            every { workerParams.inputData } returns inputData
+
+            coEvery { notificationRepository.getPendingNotificationById(201) } returns PendingNotification(
+                contactLookupKeys = largeKeys,
+                daysBefore = 0,
+                year = 2026,
+                isDone = false,
+                id = 201,
+            )
+            coEvery { contactRepository.getAllContactsImmediate() } returns contacts
+
+            val result = createWorker().doWork()
+
+            assertThat(result).isEqualTo(ListenableWorker.Result.success())
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = match { it.size == 300 },
+                    daysBefore = 0,
+                    pendingId = 201,
+                    eventType = EventType.BIRTHDAY,
+                    customEventKey = null,
+                )
+            }
+        }
+
+    @Test
+    fun `doWork - prefers repository lookupKeys over legacy EXTRA_LOOKUP_KEYS when DB record exists`() =
+        runTest {
+            val inputData = Data.Builder()
+                .putInt(NotificationActions.EXTRA_DAYS_BEFORE, 1)
+                .putInt(NotificationActions.EXTRA_PENDING_ID, 202)
+                .putStringArray(NotificationActions.EXTRA_LOOKUP_KEYS, arrayOf("legacy_contact"))
+                .build()
+            every { workerParams.inputData } returns inputData
+
+            coEvery { notificationRepository.getPendingNotificationById(202) } returns PendingNotification(
+                contactLookupKeys = listOf("db_contact"),
+                daysBefore = 1,
+                year = 2026,
+                isDone = false,
+                id = 202,
+            )
+            val dbContact = Contact(contactId = "1", lookupKey = "db_contact", fullName = "DB Alice")
+            val legacyContact = Contact(contactId = "2", lookupKey = "legacy_contact", fullName = "Legacy Bob")
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(dbContact, legacyContact)
+
+            val result = createWorker().doWork()
+
+            assertThat(result).isEqualTo(ListenableWorker.Result.success())
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(dbContact),
+                    daysBefore = 1,
+                    pendingId = 202,
+                    eventType = EventType.BIRTHDAY,
+                    customEventKey = null,
+                )
+            }
+        }
+
+    @Test
+    fun `doWork - returns failure when pendingId is not found in repository and EXTRA_LOOKUP_KEYS is absent`() =
+        runTest {
+            val inputData = Data.Builder()
+                .putInt(NotificationActions.EXTRA_DAYS_BEFORE, 0)
+                .putInt(NotificationActions.EXTRA_PENDING_ID, 999)
+                .build()
+            every { workerParams.inputData } returns inputData
+            coEvery { notificationRepository.getPendingNotificationById(999) } returns null
+
+            val result = createWorker().doWork()
+
+            assertThat(result).isEqualTo(ListenableWorker.Result.failure())
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+            coVerify(exactly = 0) {
+                notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any())
+            }
+        }
+
+    @Test
+    fun `doWork - returns success without querying contacts when repository record has empty lookupKeys`() =
+        runTest {
+            val inputData = Data.Builder()
+                .putInt(NotificationActions.EXTRA_DAYS_BEFORE, 0)
+                .putInt(NotificationActions.EXTRA_PENDING_ID, 203)
+                .build()
+            every { workerParams.inputData } returns inputData
+            coEvery { notificationRepository.getPendingNotificationById(203) } returns PendingNotification(
+                contactLookupKeys = emptyList(),
+                daysBefore = 0,
+                year = 2026,
+                isDone = false,
+                id = 203,
+            )
+
+            val result = createWorker().doWork()
+
+            assertThat(result).isEqualTo(ListenableWorker.Result.success())
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+            coVerify(exactly = 0) {
+                notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any())
+            }
         }
 }

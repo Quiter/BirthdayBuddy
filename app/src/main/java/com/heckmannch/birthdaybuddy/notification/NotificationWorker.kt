@@ -21,12 +21,18 @@ import com.heckmannch.birthdaybuddy.util.Clock
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Worker to evaluate rules and post notifications for upcoming birthdays.
+ * Worker to evaluate rules and post notifications for upcoming birthdays and events.
+ *
+ * Each due event atomically reserves a collision-free `pendingId` via SQLite `AUTOINCREMENT`
+ * (`insertPendingNotification` with `id = 0`) before posting the system notification, and rolls
+ * back the reserved row via `deletePendingNotificationById` if posting is suppressed or fails.
  */
 @HiltWorker
 class NotificationWorker @AssistedInject constructor(
@@ -44,8 +50,7 @@ class NotificationWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         return try {
-            // Vorjahres-Einträge bereinigen, damit die pendingId nicht unbegrenzt wächst
-            // und PendingIntent-Request-Code-Kollisionen verhindert werden.
+            // Vorjahres-Einträge bereinigen, damit die Tabelle nicht unbegrenzt wächst.
             val now = clock.nowLocalDateTime()
             val currentYear = now.year
             cleanupOldNotificationsUseCase(currentYear)
@@ -56,11 +61,11 @@ class NotificationWorker @AssistedInject constructor(
             // Evaluieren der fälligen Benachrichtigungen via Use Case
             val pendingEvents = getPendingNotificationsUseCase(now)
 
-            // Für jedes fällige Event isoliert erst die Benachrichtigung anzeigen und nur bei tatsächlichem
-            // Posten als verarbeitet persistieren. Durch die per-Event-Fehlerisolation blockiert ein Fehler
-            // bei einem einzelnen Event niemals die übrigen Benachrichtigungen desselben Tages.
+            // Für jedes fällige Event isoliert erst atomar eine eindeutige autoGenerate-pendingId in Room
+            // reservieren und anschließend die Benachrichtigung anzeigen. Falls das Posten scheitert oder
+            // abgelehnt wird, wird der reservierte Eintrag sauber zurückgerollt. Durch die per-Event-
+            // Fehlerisolation blockiert ein Fehler niemals die übrigen Benachrichtigungen desselben Tages.
             val today = now.toLocalDate()
-            var nextPendingId = 1
             var hasEventFailures = false
 
             pendingEvents.forEachIndexed { index, event ->
@@ -70,16 +75,20 @@ class NotificationWorker @AssistedInject constructor(
                     delay(INTER_NOTIFICATION_DELAY)
                 }
 
+                var reservedPendingId: Int? = null
                 try {
-                    val pendingId = maxOf(notificationRepository.getNextPendingNotificationId(), nextPendingId)
-                    nextPendingId = pendingId + 1
-
                     val pending = PendingNotification(
                         contactLookupKeys = event.dbKeys,
                         daysBefore = event.daysBefore,
                         year = currentYear,
-                        id = pendingId,
                     )
+
+                    val rowId = notificationRepository.insertPendingNotification(pending)
+                    require(rowId in 1L..Int.MAX_VALUE) {
+                        "Invalid auto-generated pending notification rowId: $rowId"
+                    }
+                    val pendingId = rowId.toInt()
+                    reservedPendingId = pendingId
 
                     val posted = notificationHelper.showBirthdayNotification(
                         contacts = event.contacts,
@@ -91,17 +100,45 @@ class NotificationWorker @AssistedInject constructor(
                     )
 
                     if (posted) {
-                        notificationRepository.insertPendingNotification(pending)
+                        reservedPendingId = null
                     } else {
+                        notificationRepository.deletePendingNotificationById(pendingId)
+                        reservedPendingId = null
                         Log.w(
                             TAG,
-                            "Skipped persisting pending notification (id=$pendingId, eventType=${event.eventType}, daysBefore=${event.daysBefore}) because notification could not be posted",
+                            "Removed pending notification (id=$pendingId, eventType=${event.eventType}, daysBefore=${event.daysBefore}) because notification could not be posted",
                         )
                     }
                 } catch (e: CancellationException) {
+                    reservedPendingId?.let { rollbackId ->
+                        withContext(NonCancellable) {
+                            try {
+                                notificationRepository.deletePendingNotificationById(rollbackId)
+                            } catch (rollbackEx: Exception) {
+                                Log.e(
+                                    TAG,
+                                    "Failed to roll back pending notification on cancellation (id=$rollbackId)",
+                                    rollbackEx,
+                                )
+                            }
+                        }
+                    }
                     throw e
                 } catch (e: Exception) {
                     hasEventFailures = true
+                    reservedPendingId?.let { rollbackId ->
+                        try {
+                            notificationRepository.deletePendingNotificationById(rollbackId)
+                        } catch (rollbackEx: CancellationException) {
+                            throw rollbackEx
+                        } catch (rollbackEx: Exception) {
+                            Log.e(
+                                TAG,
+                                "Failed to roll back pending notification (id=$rollbackId)",
+                                rollbackEx,
+                            )
+                        }
+                    }
                     Log.e(
                         TAG,
                         "Failed to dispatch notification (eventType=${event.eventType}, daysBefore=${event.daysBefore})",

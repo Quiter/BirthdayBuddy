@@ -40,6 +40,7 @@ class NotificationRepositoryTest {
             override fun scheduleNext(rules: List<NotificationRule>) {}
             override fun cancelNotification() {}
             override fun cancelAllSnoozedNotifications() {}
+            override fun cancelSnoozedNotification(pendingId: Int) {}
             override fun snoozeNotification(
                 pendingId: Int,
                 daysBefore: Int,

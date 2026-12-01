@@ -19,8 +19,19 @@ interface NotificationRepository {
 
     // Pending Notifications
     suspend fun getActiveNotificationsImmediate(): List<PendingNotification>
-    suspend fun getNextPendingNotificationId(): Int
+
+    /**
+     * Atomically inserts or updates a pending notification and returns its generated row ID.
+     * Passing a [PendingNotification] with `id = 0` allocates a collision-free auto-generated ID.
+     */
     suspend fun insertPendingNotification(notification: PendingNotification): Long
+
+    /**
+     * Deletes a pending notification entry by its unique [id], e.g. to roll back a reserved
+     * record if posting the system notification fails or is suppressed.
+     */
+    suspend fun deletePendingNotificationById(id: Int)
+
     suspend fun getPendingNotificationById(id: Int): PendingNotification?
 
     /**

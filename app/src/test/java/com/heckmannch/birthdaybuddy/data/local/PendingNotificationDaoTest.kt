@@ -168,21 +168,40 @@ class PendingNotificationDaoTest {
         }
 
     @Test
-    fun getNextNotificationId_returnsOneWhenEmptyAndIncrementsAfterExplicitInsert() =
+    fun upsertWithAutoGenerateAndDeleteById_allocatesCollisionFreeMonotonicIds() =
         runTest {
-            assertThat(dao.getNextNotificationId()).isEqualTo(1)
-
-            val firstId = dao.getNextNotificationId()
-            dao.upsert(
+            val firstId = dao.upsert(
                 PendingNotificationEntity(
-                    id = firstId,
                     contactLookupKeys = listOf("key1"),
                     daysBefore = 0,
                     year = 2026
                 )
-            )
+            ).toInt()
+            val secondId = dao.upsert(
+                PendingNotificationEntity(
+                    contactLookupKeys = listOf("key2"),
+                    daysBefore = 0,
+                    year = 2026
+                )
+            ).toInt()
 
+            assertThat(firstId).isGreaterThan(0)
+            assertThat(secondId).isGreaterThan(firstId)
             assertThat(dao.getNotificationById(firstId)).isNotNull()
-            assertThat(dao.getNextNotificationId()).isEqualTo(2)
+            assertThat(dao.getNotificationById(secondId)).isNotNull()
+
+            // Roll back the second row and verify SQLite AUTOINCREMENT does not reuse its ID
+            dao.deleteById(secondId)
+            assertThat(dao.getNotificationById(secondId)).isNull()
+            assertThat(dao.getNotificationById(firstId)).isNotNull()
+
+            val thirdId = dao.upsert(
+                PendingNotificationEntity(
+                    contactLookupKeys = listOf("key3"),
+                    daysBefore = 0,
+                    year = 2026
+                )
+            ).toInt()
+            assertThat(thirdId).isGreaterThan(secondId)
         }
 }

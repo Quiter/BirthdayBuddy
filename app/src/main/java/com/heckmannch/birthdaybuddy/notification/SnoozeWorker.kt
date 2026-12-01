@@ -17,7 +17,10 @@ import dagger.assisted.AssistedInject
  * Worker responsible for re-posting snoozed or dismissed birthday/event notifications.
  *
  * Verifies global notification settings and the pending notification's completion state
- * before querying contacts or displaying a notification.
+ * before querying contacts or displaying a notification. Contact lookup keys are loaded
+ * primarily from [NotificationRepository] using `pendingId` so large contact groups never
+ * exceed WorkManager's 10 KB `Data` limit, with backward-compatible fallback to
+ * [NotificationActions.EXTRA_LOOKUP_KEYS] for previously enqueued or unpersisted jobs.
  */
 @HiltWorker
 class SnoozeWorker @AssistedInject constructor(
@@ -35,28 +38,50 @@ class SnoozeWorker @AssistedInject constructor(
             return Result.success()
         }
 
-        val daysBefore = inputData.getInt(NotificationActions.EXTRA_DAYS_BEFORE, 0)
         val pendingId = inputData.getInt(NotificationActions.EXTRA_PENDING_ID, -1)
-        val lookupKeys = inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS) ?: return Result.failure()
-
-        if (pendingId != -1) {
-            val pendingNotification = notificationRepository.getPendingNotificationById(pendingId)
-            if (pendingNotification?.isDone == true) {
-                return Result.success()
-            }
+        val pendingNotification = if (pendingId > 0) {
+            notificationRepository.getPendingNotificationById(pendingId)
+        } else {
+            null
         }
 
-        val rawKeys = lookupKeys.filterNotNull().map { NotificationKeyUtils.extractRawKey(it) }.toSet()
+        if (pendingNotification?.isDone == true) {
+            return Result.success()
+        }
+
+        val daysBefore = if (inputData.keyValueMap.containsKey(NotificationActions.EXTRA_DAYS_BEFORE)) {
+            inputData.getInt(NotificationActions.EXTRA_DAYS_BEFORE, 0)
+        } else {
+            pendingNotification?.daysBefore ?: 0
+        }
+
+        // Primary source: Room PendingNotificationEntity (unbounded size).
+        // Fallback: legacy EXTRA_LOOKUP_KEYS in WorkManager Data for already-enqueued jobs
+        // or fallback notifications without a persisted database row.
+        val legacyLookupKeys = inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)
+            ?.filterNotNull()
+
+        val lookupKeys = when {
+            pendingNotification != null -> pendingNotification.contactLookupKeys
+            legacyLookupKeys != null -> legacyLookupKeys
+            else -> return Result.failure()
+        }
+
+        if (lookupKeys.isEmpty()) {
+            return Result.success()
+        }
+
+        val rawKeys = lookupKeys.map { NotificationKeyUtils.extractRawKey(it) }.toSet()
         val allContacts = contactRepository.getAllContactsImmediate()
         val targetContacts = allContacts.filter { it.lookupKey in rawKeys }
 
         if (targetContacts.isNotEmpty()) {
-            val firstKey = lookupKeys.filterNotNull().firstOrNull() ?: ""
+            val firstKey = lookupKeys.firstOrNull() ?: ""
             val eventTypeStr = inputData.getString(NotificationActions.EXTRA_EVENT_TYPE)
             val eventType = if (eventTypeStr != null) {
                 try {
                     EventType.valueOf(eventTypeStr)
-                } catch (e: IllegalArgumentException) {
+                } catch (_: IllegalArgumentException) {
                     EventType.BIRTHDAY
                 }
             } else {

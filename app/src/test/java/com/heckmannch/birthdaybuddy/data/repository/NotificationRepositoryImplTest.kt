@@ -311,16 +311,12 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
-    fun getNextPendingNotificationId_delegatesToDao() = runTest {
-        // Arrange
-        coEvery { pendingNotificationDao.getNextNotificationId() } returns 7
-
+    fun deletePendingNotificationById_delegatesToDao() = runTest {
         // Act
-        val result = repository.getNextPendingNotificationId()
+        repository.deletePendingNotificationById(42)
 
         // Assert
-        assertThat(result).isEqualTo(7)
-        coVerify(exactly = 1) { pendingNotificationDao.getNextNotificationId() }
+        coVerify(exactly = 1) { pendingNotificationDao.deleteById(42) }
     }
 
     @Test

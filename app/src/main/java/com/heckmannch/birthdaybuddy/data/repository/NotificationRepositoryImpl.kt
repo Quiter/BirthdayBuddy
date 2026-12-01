@@ -132,18 +132,10 @@ class NotificationRepositoryImpl @Inject constructor(
         }
 
     /**
-     * Computes the next available positive ID for a new pending notification so that the notification
-     * can be posted before persisting it as processed.
+     * Atomically inserts or updates a pending notification entry in the database.
      *
-     * @return The next positive integer ID for a pending notification.
-     */
-    override suspend fun getNextPendingNotificationId(): Int =
-        withContext(ioDispatcher) {
-            pendingNotificationDao.getNextNotificationId()
-        }
-
-    /**
-     * Inserts or updates a pending notification entry in the database.
+     * When [PendingNotification.id] is `0`, SQLite's `AUTOINCREMENT` primary key assigns a
+     * collision-free positive row ID atomically.
      *
      * @param notification The [PendingNotification] domain model to save.
      * @return The row ID of the inserted or updated pending notification record.
@@ -151,6 +143,19 @@ class NotificationRepositoryImpl @Inject constructor(
     override suspend fun insertPendingNotification(notification: PendingNotification): Long =
         withContext(ioDispatcher) {
             pendingNotificationDao.upsert(pendingNotificationMapper.toEntity(notification))
+        }
+
+    /**
+     * Deletes a single pending notification record by its unique database identifier.
+     *
+     * Used to roll back a reserved entry when posting the corresponding system notification
+     * fails or is suppressed by the OS.
+     *
+     * @param id The unique integer ID of the pending notification to remove.
+     */
+    override suspend fun deletePendingNotificationById(id: Int): Unit =
+        withContext(ioDispatcher) {
+            pendingNotificationDao.deleteById(id)
         }
 
     /**
