@@ -2,11 +2,15 @@ package com.heckmannch.birthdaybuddy.ui.screens.home.components.list
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import com.google.common.truth.Truth.assertThat
+import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
+import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.ThemeAccent
 import com.heckmannch.birthdaybuddy.domain.model.ThemeMode
 import com.heckmannch.birthdaybuddy.ui.model.BirthdayTier
@@ -150,6 +154,70 @@ class BirthdayStatusTest {
             expectedStatusTitle = "turns 5",
             expectedStatusSubtitle = "Today!",
         )
+    }
+
+    @Test
+    fun birthdayStatus_displaysEventYearsPlural_forAnniversaryEvent() {
+        assertStatusMatchesItemFormatting(
+            themeMode = ThemeMode.LIGHT,
+            themeAmoled = false,
+            themeAccent = ThemeAccent.BLUE,
+            contact = SampleData.contact1.copy(
+                isToday = false,
+                nextAge = 10,
+                daysUntilNext = 5,
+                birthdayTier = BirthdayTier.REGULAR,
+                eventType = EventType.ANNIVERSARY,
+                eventKey = ContactLabels.LABEL_ANNIVERSARY,
+            ),
+            expectedStatusTitle = "10 years",
+            expectedStatusSubtitle = "in 5 d.",
+        )
+    }
+
+    @Test
+    fun birthdayStatus_displaysEventYearsSingular_forCustomEventToday() {
+        assertStatusMatchesItemFormatting(
+            themeMode = ThemeMode.DARK,
+            themeAmoled = false,
+            themeAccent = ThemeAccent.GREEN,
+            contact = SampleData.contact1.copy(
+                isToday = true,
+                nextAge = 1,
+                daysUntilNext = 0,
+                birthdayTier = BirthdayTier.REGULAR,
+                eventType = EventType.CUSTOM,
+                eventKey = ContactLabels.customEventLabel("Work Anniversary"),
+            ),
+            expectedStatusTitle = "1 year",
+            expectedStatusSubtitle = "Today!",
+        )
+    }
+
+    @Test
+    fun birthdayItem_expandedNonBirthdayWithoutBirthday_showsAddBirthdayAction() {
+        val contact = SampleData.contact2.copy(
+            birthday = null,
+            nextAge = null,
+            daysUntilNext = 8,
+            isToday = false,
+            eventType = EventType.NAME_DAY,
+            eventKey = ContactLabels.LABEL_NAME_DAY,
+        )
+
+        composeRule.setContent {
+            BirthdayBuddyTheme {
+                BirthdayItem(
+                    contact = contact,
+                    isExpanded = true,
+                    newlyAddedIdeaId = null,
+                    onExpand = {},
+                    actions = HomeActions.previewDefaults(),
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Add birthday").assertIsDisplayed()
     }
 
     private fun assertStatusMatchesItemFormatting(

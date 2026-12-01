@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cake
+import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -20,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.ThemeMode
 import com.heckmannch.birthdaybuddy.ui.model.BirthdayTier
 import com.heckmannch.birthdaybuddy.ui.model.ContactUiModel
@@ -162,16 +166,22 @@ fun ContactCard(
         }
     }
 
-    val subtitleLine = remember(contact.dateText, contact.daysUntilNext, contact.isToday) {
+    val subtitleLine = remember(contact.dateText, contact.daysUntilNext, contact.isToday, contact.eventType) {
+        val eventIcon = when (contact.eventType) {
+            EventType.BIRTHDAY -> Icons.Default.Cake
+            EventType.ANNIVERSARY -> Icons.Default.Favorite
+            EventType.NAME_DAY -> Icons.Default.Celebration
+            EventType.CUSTOM -> Icons.Default.Event
+        }
         when {
             contact.isToday -> ContactCardLine(
                 text = contact.dateText,
-                icon = Icons.Default.Cake,
+                icon = eventIcon,
                 emphasized = true
             )
             else -> ContactCardLine(
                 text = contact.dateText,
-                icon = Icons.Default.Cake
+                icon = eventIcon
             )
         }
     }

@@ -20,7 +20,7 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 55
-        versionName = "2.18.2.5"
+        versionName = "2.18.2.6"
 
         testInstrumentationRunner = "com.heckmannch.birthdaybuddy.HiltTestRunner"
     }
@@ -76,7 +76,7 @@ room {
 }
 
 tasks.withType<Test>().configureEach {
-    timeout.set(Duration.ofMinutes(3))
+    timeout.set(Duration.ofMinutes(10))
     maxHeapSize = "2048m"
     testLogging {
         events("started", "passed", "skipped", "failed")

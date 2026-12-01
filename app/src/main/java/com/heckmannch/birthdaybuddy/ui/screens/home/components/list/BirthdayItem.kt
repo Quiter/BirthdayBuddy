@@ -123,6 +123,7 @@ fun BirthdayItem(
                         isToday = contact.isToday,
                         nextAge = contact.nextAge,
                         daysUntilNext = contact.daysUntilNext,
+                        eventType = contact.eventType,
                         style = style,
                         onEditBirthday = onOpenDatePicker,
                     )
@@ -141,7 +142,7 @@ fun BirthdayItem(
                         contactId = contact.contactId,
                         lookupKey = contact.lookupKey,
                         phoneNumber = contact.phoneNumber,
-                        hasBirthday = contact.daysUntilNext != null,
+                        hasBirthday = contact.birthday != null,
                         onAddBirthday = onOpenDatePicker,
                         actions = actions,
                         isCouple = contact.isCouple
