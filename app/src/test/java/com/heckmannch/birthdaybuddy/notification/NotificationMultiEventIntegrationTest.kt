@@ -19,6 +19,7 @@ import com.heckmannch.birthdaybuddy.data.repository.NotificationRepositoryImpl
 import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.NotificationScheduler
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
@@ -74,6 +75,7 @@ class NotificationMultiEventIntegrationTest {
 
     private val contactRepository = mockk<ContactRepository>(relaxed = true)
     private val settingsRepository = mockk<SettingsRepository>(relaxed = true)
+    private val permissionChecker = mockk<PermissionChecker>()
     private val notificationRuleDao = mockk<NotificationRuleDao>(relaxed = true)
     private val notificationScheduler = mockk<NotificationScheduler>(relaxed = true)
     private val alarmScheduler = mockk<AlarmScheduler>(relaxed = true)
@@ -110,6 +112,7 @@ class NotificationMultiEventIntegrationTest {
         every { NotificationManagerCompat.from(any()) } returns notificationManagerCompat
         every { notificationManagerCompat.areNotificationsEnabled() } returns true
 
+        every { permissionChecker.hasContactsPermission() } returns true
         every { settingsRepository.settings } returns settingsFlow
         coEvery { settingsRepository.getSettingsImmediate() } answers { settingsFlow.value }
         every { contactRepository.labelsEnabled } returns flowOf(false)
@@ -140,6 +143,7 @@ class NotificationMultiEventIntegrationTest {
             contactRepository = contactRepository,
             notificationRepository = notificationRepository,
             settingsRepository = settingsRepository,
+            permissionChecker = permissionChecker,
         )
         cleanupOldNotificationsUseCase = CleanupOldNotificationsUseCase(notificationRepository)
     }
@@ -390,5 +394,25 @@ class NotificationMultiEventIntegrationTest {
         assertThat(
             remaining.single().notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
         ).contains("Second Person")
+    }
+
+    @Test
+    fun revokedContactsPermission_postsZeroNotificationsEvenWithCachedContacts() = runTest {
+        every { permissionChecker.hasContactsPermission() } returns false
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "lookup_revoked",
+                fullName = "Revoked Contact",
+                birthday = LocalDate.of(1990, 5, 15),
+            ),
+        )
+        coEvery { contactRepository.getAllContactsImmediate() } returns contacts
+
+        val result = createWorker().doWork()
+
+        assertThat(result).isEqualTo(ListenableWorker.Result.success())
+        assertThat(notificationManager.activeNotifications).isEmpty()
+        assertThat(database.pendingNotificationDao().getScheduledNotifications(2026, 0)).isEmpty()
     }
 }

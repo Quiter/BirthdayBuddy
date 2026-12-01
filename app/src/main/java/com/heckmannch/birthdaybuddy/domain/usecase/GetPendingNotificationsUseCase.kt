@@ -4,6 +4,7 @@ import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.NotificationRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
@@ -23,12 +24,15 @@ import javax.inject.Inject
  *
  * It considers any rules whose scheduled time has arrived today and filters out already
  * scheduled notifications via the database to prevent duplicates even when execution is delayed.
+ * Defensively checks [PermissionChecker.hasContactsPermission] before accessing cached contacts
+ * so revoked permissions can never trigger notifications.
  */
 @Reusable
 class GetPendingNotificationsUseCase @Inject constructor(
     private val contactRepository: ContactRepository,
     private val notificationRepository: NotificationRepository,
     private val settingsRepository: SettingsRepository,
+    private val permissionChecker: PermissionChecker,
 ) {
     /**
      * Represents a single notification event that should be scheduled/shown.
@@ -52,6 +56,8 @@ class GetPendingNotificationsUseCase @Inject constructor(
     }
 
     suspend operator fun invoke(now: LocalDateTime): List<PendingNotificationEvent> {
+        if (!permissionChecker.hasContactsPermission()) return emptyList()
+
         val settings = settingsRepository.settings.first()
         if (!settings.notificationsEnabled) return emptyList()
 

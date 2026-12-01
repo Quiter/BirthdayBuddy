@@ -2,6 +2,7 @@ package com.heckmannch.birthdaybuddy.platform.appfunctions
 
 import android.os.CancellationSignal
 import androidx.appfunctions.AppFunctionInvalidArgumentException
+import androidx.appfunctions.AppFunctionPermissionRequiredException
 import androidx.appfunctions.ExecuteAppFunctionRequest
 import androidx.appfunctions.ExecuteAppFunctionResponse
 import androidx.appfunctions.internal.AppFunctionInventory
@@ -11,6 +12,7 @@ import com.heckmannch.birthdaybuddy.MainDispatcherRule
 import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
@@ -18,6 +20,7 @@ import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
 import com.heckmannch.birthdaybuddy.util.Clock
 import com.heckmannch.birthdaybuddy.util.IntentExtras
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -47,6 +50,7 @@ class BirthdayAppFunctionServiceTest {
 
     private val contactRepository: ContactRepository = mockk()
     private val settingsRepository: SettingsRepository = mockk()
+    private val permissionChecker: PermissionChecker = mockk()
 
     private class FakeClock(
         var currentDate: LocalDate = LocalDate.of(2026, 6, 15),
@@ -61,7 +65,7 @@ class BirthdayAppFunctionServiceTest {
 
     /**
      * Concrete test subclass of the abstract [BirthdayAppFunctionService].
-     * Injects the mocked repositories, fake clock, and test dispatcher directly,
+     * Injects the mocked repositories, fake clock, permission checker, and test dispatcher directly,
      * bypassing the Hilt injection that is not available in JVM unit tests.
      */
     private inner class TestBirthdayAppFunctionService : BirthdayAppFunctionService() {
@@ -71,6 +75,7 @@ class BirthdayAppFunctionServiceTest {
             attachBaseContext(ApplicationProvider.getApplicationContext())
             contactRepository = this@BirthdayAppFunctionServiceTest.contactRepository
             settingsRepository = this@BirthdayAppFunctionServiceTest.settingsRepository
+            permissionChecker = this@BirthdayAppFunctionServiceTest.permissionChecker
             ioDispatcher = mainDispatcherRule.testDispatcher
             deviceRegionProvider = object : DeviceRegionProvider {
                 override fun getCountryIso(): String = "DE"
@@ -131,6 +136,7 @@ class BirthdayAppFunctionServiceTest {
 
     @Before
     fun setUp() {
+        every { permissionChecker.hasContactsPermission() } returns true
         coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(labelsEnabled = true)
         every { contactRepository.labelConfigs } returns flowOf(emptyList())
         service = TestBirthdayAppFunctionService()
@@ -551,4 +557,66 @@ class BirthdayAppFunctionServiceTest {
         assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, -1)).isEqualTo(7)
         assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_DAY, -1)).isEqualTo(20)
     }
+
+    // ---- Contacts permission revoked --------------------------------------------------------
+
+    @Test
+    fun `getUpcomingBirthdays returns empty list without querying contacts when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = service.getUpcomingBirthdays(withinDays = 30)
+
+            assertThat(result).isEmpty()
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
+
+    @Test
+    fun `getContactBirthday returns null without querying contacts when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = service.getContactBirthday("Anna")
+
+            assertThat(result).isNull()
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
+
+    @Test
+    fun `sendBirthdayMessage throws AppFunctionPermissionRequiredException when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = runCatching {
+                service.sendBirthdayMessage(contactId = "key1", app = "whatsapp")
+            }
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(result.exceptionOrNull())
+                .isInstanceOf(AppFunctionPermissionRequiredException::class.java)
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
+
+    @Test
+    fun `addBirthdayToContact throws AppFunctionPermissionRequiredException when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = runCatching {
+                service.addBirthdayToContact(contactId = "key1", year = 1995, month = 7, day = 20)
+            }
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(result.exceptionOrNull())
+                .isInstanceOf(AppFunctionPermissionRequiredException::class.java)
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
 }

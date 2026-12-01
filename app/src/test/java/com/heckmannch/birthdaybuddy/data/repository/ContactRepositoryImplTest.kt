@@ -7,13 +7,16 @@ import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
 import com.heckmannch.birthdaybuddy.data.local.ContactDao
 import com.heckmannch.birthdaybuddy.data.local.ContactEntity
+import com.heckmannch.birthdaybuddy.data.local.ContactUserData
 import com.heckmannch.birthdaybuddy.data.local.ContactUserDataDao
+import com.heckmannch.birthdaybuddy.data.local.GiftIdeaConverters
 import com.heckmannch.birthdaybuddy.data.local.LabelConfigDao
 import com.heckmannch.birthdaybuddy.data.local.LabelConfigEntity
 import com.heckmannch.birthdaybuddy.data.mapper.ContactDbMapper
 import com.heckmannch.birthdaybuddy.data.mapper.LabelConfigMapper
 import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
+import com.heckmannch.birthdaybuddy.domain.model.GiftIdea
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.CalendarSyncRepository
@@ -183,7 +186,7 @@ class ContactRepositoryImplTest {
     }
 
     @Test
-    fun syncContacts_doesNotSync_whenPermissionIsNotGranted() = runTest {
+    fun syncContacts_clearsSystemContactCacheAndUpdatesWidget_whenPermissionIsNotGranted() = runTest {
         // Arrange
         whenever(permissionChecker.hasContactsPermission()).thenReturn(false)
 
@@ -192,9 +195,130 @@ class ContactRepositoryImplTest {
 
         // Assert
         verify(systemContactDataSource, never()).fetchContactGroups()
+        verify(systemContactDataSource, never()).fetchContactsFromSystem(any())
         verify(contactDao, never()).getAllContactsImmediate()
-        verify(widgetUpdater, never()).updateWidget()
+        verify(contactDao).refreshContacts(emptyList())
+        verify(widgetUpdater).updateWidget()
+        verify(contactUserDataDao, never()).upsertUserData(any())
+        verify(contactUserDataDao, never()).upsertUserDataList(any())
+        verify(labelConfigDao, never()).deleteConfigsByNames(any())
+        verify(labelConfigDao, never()).upsertConfigs(any())
+        verify(labelConfigDao, never()).upsertConfig(any())
+        verify(settingsRepository, never()).updateSettings(any())
         verify(calendarSyncRepository, never()).syncBirthdays(any())
+    }
+
+    @Test
+    fun syncContacts_whenPermissionRevoked_stillClearsCacheWhenWidgetUpdateThrows() = runTest {
+        // Arrange
+        whenever(permissionChecker.hasContactsPermission()).thenReturn(false)
+        whenever(widgetUpdater.updateWidget()).thenThrow(RuntimeException("Widget error"))
+
+        // Act (must not throw)
+        repository.syncContacts()
+
+        // Assert
+        verify(contactDao).refreshContacts(emptyList())
+        verify(widgetUpdater).updateWidget()
+        verify(calendarSyncRepository, never()).syncBirthdays(any())
+    }
+
+    @Test
+    fun syncContacts_whenPermissionRevoked_rethrowsCancellationExceptionFromWidgetUpdate() = runTest {
+        // Arrange
+        whenever(permissionChecker.hasContactsPermission()).thenReturn(false)
+        whenever(widgetUpdater.updateWidget()).thenThrow(CancellationException("Widget cancelled"))
+
+        // Act & Assert
+        var caught: Throwable? = null
+        try {
+            repository.syncContacts()
+        } catch (e: Throwable) {
+            caught = e
+        }
+        assertThat(caught).isInstanceOf(CancellationException::class.java)
+        verify(contactDao).refreshContacts(emptyList())
+    }
+
+    @Test
+    fun syncContacts_whenPermissionRevokedAndRegranted_preservesAndReconcilesContactUserData() = runTest {
+        // Arrange: persisted app-owned user data in SettingsDatabase (gift ideas + spouse link)
+        val giftIdea = GiftIdea(id = "gift-1", text = "Espresso Machine", isChecked = false)
+        val giftIdeasJson = GiftIdeaConverters().fromGiftIdeaList(listOf(giftIdea))
+        val preservedUserData = ContactUserData(
+            lookupKey = "key1",
+            giftIdeasJson = giftIdeasJson,
+            spouseLookupKey = "spouse_key_2",
+        )
+        val groups = mapOf(1L to GroupInfo("Friends", isSystem = false))
+        val systemContact = Contact(
+            contactId = "c1",
+            lookupKey = "key1",
+            fullName = "Alice",
+            birthday = LocalDate.of(1990, 5, 10),
+            labels = listOf("Friends"),
+        )
+
+        // Simulate mutable contacts cache in AppDatabase alongside immutable SettingsDatabase user data
+        var cachedContacts = listOf(
+            contactDbMapper.toEntity(
+                systemContact.copy(
+                    giftIdeas = listOf(giftIdea),
+                    spouseLookupKey = "spouse_key_2",
+                ),
+                localId = 1L,
+            )
+        )
+        val testContactDao = object : ContactDao by contactDao {
+            override suspend fun getAllContactsImmediate(): List<ContactEntity> = cachedContacts
+            override suspend fun refreshContacts(contacts: List<ContactEntity>) {
+                cachedContacts = contacts
+            }
+        }
+        val testRepository = ContactRepositoryImpl(
+            permissionChecker = permissionChecker,
+            contactDao = testContactDao,
+            labelConfigDao = labelConfigDao,
+            contactUserDataDao = contactUserDataDao,
+            systemContactDataSource = systemContactDataSource,
+            settingsRepository = settingsRepository,
+            calendarSyncRepository = calendarSyncRepository,
+            widgetUpdater = widgetUpdater,
+            contactDbMapper = contactDbMapper,
+            labelConfigMapper = labelConfigMapper,
+            contentResolver = contentResolver,
+            clock = clock,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
+            defaultDispatcher = mainDispatcherRule.testDispatcher,
+        )
+
+        // Act 1: Permission is revoked -> contacts cache in AppDatabase is cleared, SettingsDatabase untouched
+        whenever(permissionChecker.hasContactsPermission()).thenReturn(false)
+        testRepository.syncContacts()
+
+        assertThat(cachedContacts).isEmpty()
+        verify(contactUserDataDao, never()).upsertUserData(any())
+        verify(contactUserDataDao, never()).upsertUserDataList(any())
+        verify(labelConfigDao, never()).deleteConfigsByNames(any())
+
+        // Act 2: Permission is re-granted -> re-sync merges preserved ContactUserData back in
+        whenever(permissionChecker.hasContactsPermission()).thenReturn(true)
+        whenever(systemContactDataSource.fetchContactGroups()).thenReturn(groups)
+        whenever(systemContactDataSource.fetchContactsFromSystem(groups)).thenReturn(listOf(systemContact))
+        whenever(labelConfigDao.getAllConfigsImmediate()).thenReturn(
+            listOf(LabelConfigEntity(name = "Friends", isIgnored = false))
+        )
+        whenever(contactUserDataDao.getAllUserDataImmediate()).thenReturn(listOf(preservedUserData))
+
+        testRepository.syncContacts()
+
+        // Assert: Contact is restored with gift ideas and spouse lookup key intact
+        assertThat(cachedContacts).hasSize(1)
+        val restored = contactDbMapper.toDomain(cachedContacts.single())
+        assertThat(restored.lookupKey).isEqualTo("key1")
+        assertThat(restored.fullName).isEqualTo("Alice")
+        assertThat(restored.giftIdeas).containsExactly(giftIdea)
+        assertThat(restored.spouseLookupKey).isEqualTo("spouse_key_2")
     }
 
     @Test

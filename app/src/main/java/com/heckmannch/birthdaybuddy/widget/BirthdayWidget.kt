@@ -3,6 +3,7 @@ package com.heckmannch.birthdaybuddy.widget
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
@@ -35,6 +36,7 @@ import androidx.glance.text.TextStyle
 import com.heckmannch.birthdaybuddy.MainActivity
 import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.domain.model.Contact
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.util.ContactFilterLogic
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingExtraSmall
@@ -65,13 +67,15 @@ private val WidgetDaysLeftFontSize: TextUnit = 11.sp
 /**
  * Hilt EntryPoint interface for Glance widget instances.
  *
- * Provides access to [ContactRepository] in the Glance lifecycle without standard field injection,
- * as widgets are instantiated by the Android system outside of standard Android/Hilt lifecycles.
+ * Provides access to [ContactRepository] and [PermissionChecker] in the Glance lifecycle without
+ * standard field injection, as widgets are instantiated by the Android system outside of standard
+ * Android/Hilt lifecycles.
  */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface WidgetEntryPoint {
     fun contactRepository(): ContactRepository
+    fun permissionChecker(): PermissionChecker
 }
 
 /**
@@ -85,19 +89,46 @@ interface WidgetEntryPoint {
  *   across rows, avoiding layout clipping and scroll lag.
  * - **M3 Translucent Design**: Displays cards with ~80% opacity on a transparent widget container
  *   in accordance with Material 3 styling and project conventions.
+ * - **Defensive Privacy Guard**: Checks [PermissionChecker.hasContactsPermission] before loading
+ *   cached contacts so revoked permissions never expose contact data on the home screen.
  */
 class BirthdayWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val repository = EntryPointAccessors.fromApplication(
+        val entryPoint = EntryPointAccessors.fromApplication(
             context.applicationContext,
             WidgetEntryPoint::class.java,
-        ).contactRepository()
+        )
 
         val locale = ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
 
-        val contacts = combine(
+        val contacts = loadWidgetContacts(
+            repository = entryPoint.contactRepository(),
+            permissionChecker = entryPoint.permissionChecker(),
+        )
+
+        provideContent {
+            GlanceTheme {
+                WidgetContent(contacts = contacts, locale = locale)
+            }
+        }
+    }
+
+    /**
+     * Loads and sorts upcoming birthday contacts for the home screen widget.
+     *
+     * Returns an empty list immediately when [PermissionChecker.hasContactsPermission] is `false`
+     * so stale cached contacts are never rendered after contacts permission is revoked.
+     */
+    @VisibleForTesting
+    internal suspend fun loadWidgetContacts(
+        repository: ContactRepository,
+        permissionChecker: PermissionChecker,
+    ): List<Contact> {
+        if (!permissionChecker.hasContactsPermission()) return emptyList()
+
+        return combine(
             repository.allContacts,
             repository.labelConfigs,
             repository.labelsEnabled,
@@ -108,12 +139,6 @@ class BirthdayWidget : GlanceAppWidget() {
                 configs = configs,
             ).sortedBy { it.birthday?.safeDaysUntilNext() ?: Long.MAX_VALUE }
         }.first()
-
-        provideContent {
-            GlanceTheme {
-                WidgetContent(contacts = contacts, locale = locale)
-            }
-        }
     }
 
     @Composable

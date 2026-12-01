@@ -22,11 +22,13 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.appfunctions.AppFunctionDeclaration
 import androidx.appfunctions.AppFunctionInvalidArgumentException
+import androidx.appfunctions.AppFunctionPermissionRequiredException
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
 import com.heckmannch.birthdaybuddy.MainActivity
 import com.heckmannch.birthdaybuddy.di.IoDispatcher
 import com.heckmannch.birthdaybuddy.domain.model.Contact
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.util.ContactFilterLogic
@@ -95,11 +97,32 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
     @Inject
     internal lateinit var clock: Clock
 
+    @Inject
+    internal lateinit var permissionChecker: PermissionChecker
+
+    /**
+     * Ensures that `READ_CONTACTS` permission is currently granted before executing an
+     * addressing or edit action.
+     *
+     * @throws AppFunctionPermissionRequiredException if contacts permission is not granted.
+     */
+    private fun requireContactsPermission() {
+        if (!permissionChecker.hasContactsPermission()) {
+            throw AppFunctionPermissionRequiredException(
+                errorMessage = "Contacts permission (READ_CONTACTS) is required to access contacts.",
+            )
+        }
+    }
+
     /**
      * Returns all cached contacts excluding those assigned to ignored labels when label filtering
      * is enabled in [SettingsRepository].
+     *
+     * Returns an empty list immediately when [PermissionChecker.hasContactsPermission] is `false`
+     * so cached contacts can never be leaked to AI agents after permission revocation.
      */
     private suspend fun getVisibleContacts(): List<Contact> {
+        if (!permissionChecker.hasContactsPermission()) return emptyList()
         val contacts = contactRepository.getAllContactsImmediate()
         val settings = settingsRepository.getSettingsImmediate()
         if (!settings.labelsEnabled) return contacts
@@ -125,7 +148,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      * @param withinDays Number of days to look ahead (inclusive). Clamped to 1–365.
      *   Defaults to 30.
      * @return A list of [UpcomingBirthday] objects sorted by `daysUntil` ascending,
-     *   or an empty list if no birthdays fall within the window.
+     *   or an empty list if no birthdays fall within the window or contacts permission is not granted.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
     suspend fun getUpcomingBirthdays(withinDays: Int = 30): List<UpcomingBirthday> =
@@ -163,8 +186,8 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      *
      * @param contactName Full or partial name of the contact to search for. Must not be blank.
      * @return A [ContactBirthday] for the first matching contact, or null if no contact was
-     *   found. The birthday fields (`birthdayMonth`, `birthdayDay`, etc.) are null if the
-     *   matched contact has no birthday stored.
+     *   found or contacts permission is not granted. The birthday fields (`birthdayMonth`,
+     *   `birthdayDay`, etc.) are null if the matched contact has no birthday stored.
      * @throws AppFunctionInvalidArgumentException if `contactName` is blank.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
@@ -210,6 +233,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      *   `"whatsapp"`, `"signal"`, `"telegram"`, `"sms"`. This parameter is required.
      * @return A [PendingIntent] that launches the specified messaging app addressed to the
      *   contact's phone number.
+     * @throws AppFunctionPermissionRequiredException if the app does not have contacts permission.
      * @throws AppFunctionInvalidArgumentException if `contactId` does not match any
      *   stored contact, the contact has no phone number, or `app` is not a recognised value.
      */
@@ -218,6 +242,8 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
         contactId: String,
         app: String,
     ): PendingIntent = withContext(ioDispatcher) {
+        requireContactsPermission()
+
         val contact = getVisibleContacts()
             .find { it.lookupKey == contactId }
             ?: throw AppFunctionInvalidArgumentException(
@@ -310,6 +336,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      * @param month Month of the birthday (1 = January, 12 = December). Must be in 1–12.
      * @param day Day of the birthday (1–31). Must be a valid day for the given month.
      * @return A [PendingIntent] that opens the contact's edit screen inside BirthdayBuddy.
+     * @throws AppFunctionPermissionRequiredException if the app does not have contacts permission.
      * @throws AppFunctionInvalidArgumentException if the contact is not found or
      *   the date values are out of range.
      */
@@ -320,6 +347,8 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
         month: Int,
         day: Int,
     ): PendingIntent = withContext(ioDispatcher) {
+        requireContactsPermission()
+
         if (year != null && year !in 1..9999) {
             throw AppFunctionInvalidArgumentException(
                 errorMessage = "Invalid year $year: must be between 1 and 9999",

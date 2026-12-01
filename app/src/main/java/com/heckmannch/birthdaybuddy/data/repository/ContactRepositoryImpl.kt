@@ -149,10 +149,27 @@ class ContactRepositoryImpl @Inject constructor(
         contactDao.getAllContactsImmediate().map { contactDbMapper.toDomain(it) }
     }
 
+    /**
+     * Synchronizes system contacts into the local Room cache (`AppDatabase`).
+     *
+     * When `READ_CONTACTS` permission is missing or has been revoked, only the cached system
+     * contacts in `AppDatabase` are cleared via [ContactDao.refreshContacts] (`emptyList()`)
+     * and the home screen widget is refreshed safely via [updateWidgetSafely]. App-owned user
+     * data ([com.heckmannch.birthdaybuddy.data.local.ContactUserData] and [LabelConfigEntity]
+     * in `SettingsDatabase`) is intentionally preserved so it can be merged back when permission
+     * is granted again.
+     */
     override suspend fun syncContacts() = withContext(ioDispatcher) {
         syncMutex.withLock {
             try {
-                if (!permissionChecker.hasContactsPermission()) return@withLock
+                if (!permissionChecker.hasContactsPermission()) {
+                    // Clear only the system-contact cache in AppDatabase so revoked contacts
+                    // cannot leak to widgets, notifications, or AppFunctions, while preserving
+                    // app-owned ContactUserData and LabelConfigEntity in SettingsDatabase.
+                    contactDao.refreshContacts(emptyList())
+                    updateWidgetSafely()
+                    return@withLock
+                }
 
                 val reconciledContacts = coroutineScope {
                     // 1. Load data from all sources in parallel
@@ -328,7 +345,8 @@ class ContactRepositoryImpl @Inject constructor(
 
     /**
      * Triggers a best-effort home screen widget refresh so widget rendering failures cannot
-     * abort or mask already-committed label configuration updates.
+     * abort or mask already-committed repository updates (such as label configuration changes
+     * or clearing cached contacts on permission revocation).
      * [CancellationException] is rethrown to preserve structured concurrency.
      */
     private suspend fun updateWidgetSafely() {
@@ -337,7 +355,7 @@ class ContactRepositoryImpl @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error updating widget after label configuration update: ${e.message}", e)
+            Log.e(TAG, "Error updating widget: ${e.message}", e)
         }
     }
 
