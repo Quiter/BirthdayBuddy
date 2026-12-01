@@ -55,6 +55,8 @@
     <string name="gift_dialog_save">Save</string>
     <string name="gift_dialog_cancel">Cancel</string>
     <string name="birthday_picker_include_year">Include year</string>
+    <string name="birthday_save_error">Could not save birthday. Please check contact permissions or whether the contact is read-only.</string>
+    <string name="birthday_write_permission_denied">Contact edit permission is required to save birthdays.</string>
 
     <!-- Notification Settings -->
     <string name="notifications_title">Notifications</string>

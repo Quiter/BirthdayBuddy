@@ -73,6 +73,65 @@ class AndroidPermissionCheckerTest {
         }
     }
 
+    @Test
+    fun hasContactsPermission_whenReadGrantedAndWriteDenied_returnsTrue() {
+        // Arrange
+        every {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS)
+        } returns PackageManager.PERMISSION_GRANTED
+        every {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
+        } returns PackageManager.PERMISSION_DENIED
+
+        // Act
+        val result = permissionChecker.hasContactsPermission()
+
+        // Assert
+        assertTrue(result)
+        verify(exactly = 1) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS)
+        }
+        verify(exactly = 0) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
+        }
+    }
+
+    // --- Write Contacts Permission Tests ---
+
+    @Test
+    fun hasWriteContactsPermission_whenPermissionGranted_returnsTrue() {
+        // Arrange
+        every {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
+        } returns PackageManager.PERMISSION_GRANTED
+
+        // Act
+        val result = permissionChecker.hasWriteContactsPermission()
+
+        // Assert
+        assertTrue(result)
+        verify(exactly = 1) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
+        }
+    }
+
+    @Test
+    fun hasWriteContactsPermission_whenPermissionDenied_returnsFalse() {
+        // Arrange
+        every {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
+        } returns PackageManager.PERMISSION_DENIED
+
+        // Act
+        val result = permissionChecker.hasWriteContactsPermission()
+
+        // Assert
+        assertFalse(result)
+        verify(exactly = 1) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CONTACTS)
+        }
+    }
+
     // --- Notification Permission Tests ---
 
     @Test

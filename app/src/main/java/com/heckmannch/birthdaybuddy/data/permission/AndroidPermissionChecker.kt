@@ -26,6 +26,9 @@ class AndroidPermissionChecker @Inject constructor(
     override fun hasContactsPermission(): Boolean =
         isGranted(Manifest.permission.READ_CONTACTS)
 
+    override fun hasWriteContactsPermission(): Boolean =
+        isGranted(Manifest.permission.WRITE_CONTACTS)
+
     override fun hasNotificationPermission(): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 

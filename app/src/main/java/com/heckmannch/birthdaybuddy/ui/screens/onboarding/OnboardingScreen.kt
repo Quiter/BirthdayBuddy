@@ -109,8 +109,9 @@ fun OnboardingScreen(
     }
 
     val contactLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-            if (isGranted) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            val readGranted = permissions[Manifest.permission.READ_CONTACTS] == true
+            if (readGranted) {
                 onPermissionGrantedSuccess()
             } else {
                 viewModel.onIntent(OnboardingIntent.RefreshPermissions)
@@ -146,7 +147,12 @@ fun OnboardingScreen(
         val shouldShowRationale =
             activity?.shouldShowRationale(Manifest.permission.READ_CONTACTS) ?: false
         if (shouldShowRationale || !uiState.hasContactPermission) {
-            contactLauncher.launch(Manifest.permission.READ_CONTACTS)
+            contactLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.WRITE_CONTACTS,
+                )
+            )
         } else {
             context.openAppSettings()
         }

@@ -65,9 +65,10 @@ fun SyncSettingsScreen(
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { isGranted ->
-        if (isGranted) {
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { permissions ->
+        val readGranted = permissions[Manifest.permission.READ_CONTACTS] == true
+        if (readGranted) {
             viewModel.syncContacts()
         }
     }
@@ -79,7 +80,12 @@ fun SyncSettingsScreen(
                     viewModel.syncContacts()
                 }
 
-                else -> permissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                else -> permissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.READ_CONTACTS,
+                        Manifest.permission.WRITE_CONTACTS,
+                    )
+                )
             }
         }
     }

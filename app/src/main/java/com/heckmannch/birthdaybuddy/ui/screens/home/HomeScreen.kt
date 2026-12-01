@@ -2,14 +2,19 @@ package com.heckmannch.birthdaybuddy.ui.screens.home
 
 import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -18,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -30,6 +36,8 @@ import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.util.ContactActions
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 private const val PREFETCH_AVATAR_LIMIT = 20
 
@@ -71,11 +79,20 @@ fun HomeScreen(
     // contactActions acts as a wrapper around Android Intent mechanisms (calling, messaging, contacts app).
     val contactActions = remember(context) { ContactActions(context) }
 
-    // Ensures lambda captures the latest callback reference without triggering recompositions.
+    // Ensures lambdas capture the latest callback references without triggering recompositions.
+    val currentOnIntent by rememberUpdatedState(onIntent)
     val currentOnNavigateToSettings by rememberUpdatedState(onNavigateToSettings)
+    val scope = rememberCoroutineScope()
 
-    // Preloaded resource string for search placeholder.
+    // Preloaded resource strings for search placeholder and birthday permission feedback.
     val searchPlaceholder = stringResource(R.string.home_placeholder_search)
+    val birthdayWritePermissionDeniedMessage by rememberUpdatedState(
+        stringResource(R.string.birthday_write_permission_denied)
+    )
+
+    // Queued birthday update awaiting WRITE_CONTACTS runtime permission approval.
+    var pendingBirthdayContactId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingBirthdayEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // --- SECTION 1: Android Contact Permissions Handling ---
     // Permission requests handle Android's granular security model:
@@ -92,11 +109,55 @@ fun HomeScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
             val readGranted = permissions[Manifest.permission.READ_CONTACTS] == true
             if (readGranted) {
-                onIntent(HomeIntent.SyncContacts())
+                currentOnIntent(HomeIntent.SyncContacts())
             }
         }
     } else {
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    }
+
+    /**
+     * Launcher requesting [Manifest.permission.WRITE_CONTACTS] on demand when saving a birthday
+     * without write access. Dispatches the queued birthday update once granted, or displays a
+     * localized snackbar error if denied.
+     */
+    val writeContactsPermissionLauncher = if (!isInspectionMode) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            val contactId = pendingBirthdayContactId
+            val epochDay = pendingBirthdayEpochDay
+            pendingBirthdayContactId = null
+            pendingBirthdayEpochDay = null
+            if (isGranted && contactId != null && epochDay != null) {
+                currentOnIntent(
+                    HomeIntent.UpdateBirthday(contactId, LocalDate.ofEpochDay(epochDay))
+                )
+            } else if (!isGranted) {
+                scope.launch {
+                    homeState.snackbarHostState.showSnackbar(birthdayWritePermissionDeniedMessage)
+                }
+            }
+        }
+    } else {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    }
+
+    val requestBirthdayUpdate: (String, LocalDate) -> Unit = remember(
+        context,
+        writeContactsPermissionLauncher,
+    ) {
+        { contactId, birthday ->
+            val hasWritePermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_CONTACTS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasWritePermission) {
+                currentOnIntent(HomeIntent.UpdateBirthday(contactId, birthday))
+            } else {
+                pendingBirthdayContactId = contactId
+                pendingBirthdayEpochDay = birthday.toEpochDay()
+                writeContactsPermissionLauncher.launch(Manifest.permission.WRITE_CONTACTS)
+            }
+        }
     }
 
     // --- SECTION 2: UI Coordination, Focus, & Micro-Animations ---
@@ -158,7 +219,7 @@ fun HomeScreen(
     // Bundles all local action callbacks into a single [HomeActions] instance.
     // This reduces parameter count and resolves boilerplate prop-drilling in lower layout hierarchy sub-composables.
     val actions =
-        remember(onIntent, contactActions, permissionLauncher, homeState) {
+        remember(onIntent, contactActions, permissionLauncher, requestBirthdayUpdate, homeState) {
             HomeActions(
                 // Search bar input queries and active state toggles
                 onSearchQueryChange = { query -> onIntent(HomeIntent.SearchQueryChanged(query)) },
@@ -201,9 +262,7 @@ fun HomeScreen(
                 },
 
                 // Birthday edit command
-                onUpdateBirthday = { contactId, birthday ->
-                    onIntent(HomeIntent.UpdateBirthday(contactId, birthday))
-                },
+                onUpdateBirthday = requestBirthdayUpdate,
                 onOpenBirthdayPicker = { key, year, month, day ->
                     onIntent(HomeIntent.OpenBirthdayPicker(key, year, month, day))
                 },
@@ -257,7 +316,7 @@ internal fun HomeScreenContent(
                 onIntent(HomeIntent.DismissBirthdayPicker)
             },
             onDateSelected = { date ->
-                onIntent(HomeIntent.UpdateBirthday(edit.contactId, date))
+                actions.onUpdateBirthday(edit.contactId, date)
             }
         )
     }

@@ -55,6 +55,8 @@
     <string name="gift_dialog_save">Speichern</string>
     <string name="gift_dialog_cancel">Abbrechen</string>
     <string name="birthday_picker_include_year">Inklusive Jahr</string>
+    <string name="birthday_save_error">Geburtstag konnte nicht gespeichert werden. Bitte prüfe die Kontaktberechtigungen oder ob der Kontakt schreibgeschützt ist.</string>
+    <string name="birthday_write_permission_denied">Zum Speichern von Geburtstagen wird die Berechtigung zum Bearbeiten von Kontakten benötigt.</string>
 
     <!-- Notification Settings -->
     <string name="notifications_title">Benachrichtigungen</string>

@@ -24,4 +24,9 @@ sealed interface HomeUiEvent {
      * Commands the UI to scroll the contact list back to the top item.
      */
     data object ScrollToTop : HomeUiEvent
+
+    /**
+     * Commands the UI to display a localized error message when saving a contact's birthday fails.
+     */
+    data object ShowBirthdaySaveError : HomeUiEvent
 }

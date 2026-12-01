@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -825,5 +827,43 @@ class HomeViewModelTest {
 
         val clearedState = viewModel.uiState.first { it.selectedLabel == null }
         assertThat(clearedState.selectedLabel).isNull()
+    }
+
+    @Test
+    fun updateBirthday_whenRepositoryReturnsTrue_doesNotEmitErrorEvent() = runTest {
+        val birthday = LocalDate.of(1990, 5, 15)
+        whenever(contactRepository.updateContactBirthday("c1", birthday)).thenReturn(true)
+
+        viewModel = createViewModel()
+        val events = mutableListOf<HomeUiEvent>()
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.eventFlow.collect { events.add(it) }
+        }
+
+        viewModel.onIntent(HomeIntent.UpdateBirthday("c1", birthday))
+        advanceUntilIdle()
+
+        verify(contactRepository).updateContactBirthday("c1", birthday)
+        assertThat(events.filterIsInstance<HomeUiEvent.ShowBirthdaySaveError>()).isEmpty()
+        collectJob.cancel()
+    }
+
+    @Test
+    fun updateBirthday_whenRepositoryReturnsFalse_emitsShowBirthdaySaveErrorEvent() = runTest {
+        val birthday = LocalDate.of(1990, 5, 15)
+        whenever(contactRepository.updateContactBirthday("c1", birthday)).thenReturn(false)
+
+        viewModel = createViewModel()
+        val events = mutableListOf<HomeUiEvent>()
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.eventFlow.collect { events.add(it) }
+        }
+
+        viewModel.onIntent(HomeIntent.UpdateBirthday("c1", birthday))
+        advanceUntilIdle()
+
+        verify(contactRepository).updateContactBirthday("c1", birthday)
+        assertThat(events.filterIsInstance<HomeUiEvent.ShowBirthdaySaveError>()).hasSize(1)
+        collectJob.cancel()
     }
 }

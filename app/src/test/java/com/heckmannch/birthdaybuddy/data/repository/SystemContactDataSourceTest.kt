@@ -551,4 +551,210 @@ class SystemContactDataSourceTest {
         val resolvedValues = opsSlot.captured[0].resolveValueBackReferences(emptyArray(), 0)
         assertThat(resolvedValues?.getAsLong(ContactsContract.Data.RAW_CONTACT_ID)).isEqualTo(20L)
     }
+
+    @Test
+    fun `updateContactBirthday skips raw contact marked RAW_CONTACT_IS_READ_ONLY and picks writable one`() = runTest {
+        val emptyExistingBirthdayCursor = MatrixCursor(arrayOf(ContactsContract.Data._ID))
+        val rawContactsCursor = MatrixCursor(
+            arrayOf(
+                ContactsContract.RawContacts._ID,
+                ContactsContract.RawContacts.ACCOUNT_TYPE,
+                ContactsContract.RawContacts.DELETED,
+                ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY,
+            )
+        ).apply {
+            addRow(arrayOf<Any?>(10L, "com.google", 0, 1))
+            addRow(arrayOf<Any?>(20L, "com.google", 0, 0))
+        }
+
+        every {
+            contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns emptyExistingBirthdayCursor
+
+        every {
+            contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns rawContactsCursor
+
+        val opsSlot = slot<ArrayList<ContentProviderOperation>>()
+        every {
+            contentResolver.applyBatch(ContactsContract.AUTHORITY, capture(opsSlot))
+        } returns emptyArray()
+
+        val result = dataSource.updateContactBirthday("1", LocalDate.of(1990, 5, 15))
+
+        assertThat(result).isTrue()
+        assertThat(opsSlot.captured).hasSize(1)
+        val resolvedValues = opsSlot.captured[0].resolveValueBackReferences(emptyArray(), 0)
+        assertThat(resolvedValues?.getAsLong(ContactsContract.Data.RAW_CONTACT_ID)).isEqualTo(20L)
+    }
+
+    @Test
+    fun `updateContactBirthday returns false when all raw contacts are marked RAW_CONTACT_IS_READ_ONLY`() = runTest {
+        val emptyExistingBirthdayCursor = MatrixCursor(arrayOf(ContactsContract.Data._ID))
+        val rawContactsCursor = MatrixCursor(
+            arrayOf(
+                ContactsContract.RawContacts._ID,
+                ContactsContract.RawContacts.ACCOUNT_TYPE,
+                ContactsContract.RawContacts.DELETED,
+                ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY,
+            )
+        ).apply {
+            addRow(arrayOf<Any?>(10L, "com.google", 0, 1))
+            addRow(arrayOf<Any?>(20L, null, 0, 1))
+        }
+
+        every {
+            contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns emptyExistingBirthdayCursor
+
+        every {
+            contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns rawContactsCursor
+
+        val result = dataSource.updateContactBirthday("1", LocalDate.of(1990, 5, 15))
+
+        assertThat(result).isFalse()
+        verify(exactly = 0) { contentResolver.applyBatch(any(), any()) }
+    }
+
+    @Test
+    fun `updateContactBirthday skips updated messenger account types and picks writable raw contact`() = runTest {
+        val emptyExistingBirthdayCursor = MatrixCursor(arrayOf(ContactsContract.Data._ID))
+        val rawContactsCursor = MatrixCursor(
+            arrayOf(
+                ContactsContract.RawContacts._ID,
+                ContactsContract.RawContacts.ACCOUNT_TYPE,
+                ContactsContract.RawContacts.DELETED,
+                ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY,
+            )
+        ).apply {
+            addRow(arrayOf<Any?>(1L, "com.whatsapp.w4b", 0, 0))
+            addRow(arrayOf<Any?>(2L, "com.facebook.orca", 0, 0))
+            addRow(arrayOf<Any?>(3L, "ch.threema.app", 0, 0))
+            addRow(arrayOf<Any?>(4L, "com.discord", 0, 0))
+            addRow(arrayOf<Any?>(5L, null, 0, 0))
+        }
+
+        every {
+            contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns emptyExistingBirthdayCursor
+
+        every {
+            contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns rawContactsCursor
+
+        val opsSlot = slot<ArrayList<ContentProviderOperation>>()
+        every {
+            contentResolver.applyBatch(ContactsContract.AUTHORITY, capture(opsSlot))
+        } returns emptyArray()
+
+        val result = dataSource.updateContactBirthday("1", LocalDate.of(1990, 5, 15))
+
+        assertThat(result).isTrue()
+        assertThat(opsSlot.captured).hasSize(1)
+        val resolvedValues = opsSlot.captured[0].resolveValueBackReferences(emptyArray(), 0)
+        assertThat(resolvedValues?.getAsLong(ContactsContract.Data.RAW_CONTACT_ID)).isEqualTo(5L)
+    }
+
+    @Test
+    fun `updateContactBirthday returns false when only read-only messenger raw contacts exist`() = runTest {
+        val emptyExistingBirthdayCursor = MatrixCursor(arrayOf(ContactsContract.Data._ID))
+        val rawContactsCursor = MatrixCursor(
+            arrayOf(
+                ContactsContract.RawContacts._ID,
+                ContactsContract.RawContacts.ACCOUNT_TYPE,
+                ContactsContract.RawContacts.DELETED,
+                ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY,
+            )
+        ).apply {
+            addRow(arrayOf<Any?>(1L, "com.whatsapp", 0, 0))
+            addRow(arrayOf<Any?>(2L, "com.facebook.orca", 0, 0))
+            addRow(arrayOf<Any?>(3L, "ch.threema.app", 0, 0))
+            addRow(arrayOf<Any?>(4L, "com.discord", 0, 0))
+        }
+
+        every {
+            contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns emptyExistingBirthdayCursor
+
+        every {
+            contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns rawContactsCursor
+
+        val result = dataSource.updateContactBirthday("1", LocalDate.of(1990, 5, 15))
+
+        assertThat(result).isFalse()
+        verify(exactly = 0) { contentResolver.applyBatch(any(), any()) }
+    }
+
+    @Test
+    fun `updateContactBirthday returns false when SecurityException is thrown`() = runTest {
+        val existingCursor = MatrixCursor(arrayOf(ContactsContract.Data._ID)).apply {
+            addRow(arrayOf(99L))
+        }
+        every {
+            contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                any(),
+                any(),
+                any(),
+                any()
+            )
+        } returns existingCursor
+        every {
+            contentResolver.applyBatch(ContactsContract.AUTHORITY, any())
+        } throws SecurityException("Missing WRITE_CONTACTS")
+
+        val result = dataSource.updateContactBirthday("1", LocalDate.of(1990, 5, 15))
+
+        assertThat(result).isFalse()
+    }
 }

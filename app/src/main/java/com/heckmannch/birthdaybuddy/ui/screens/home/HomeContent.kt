@@ -13,10 +13,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.ui.components.layout.AppResponsiveScaffold
 import com.heckmannch.birthdaybuddy.ui.components.layout.LocalWindowSizeClass
 import com.heckmannch.birthdaybuddy.ui.components.layout.isWidthCompact
@@ -27,6 +29,7 @@ import com.heckmannch.birthdaybuddy.ui.screens.home.components.list.HomeListDeta
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 /**
  * Root UI content composable for the home dashboard.
@@ -51,6 +54,9 @@ fun HomeContent(
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val currentOnIntent by rememberUpdatedState(onIntent)
+    val birthdaySaveErrorMessage by rememberUpdatedState(
+        stringResource(R.string.birthday_save_error)
+    )
 
     LaunchedEffect(events) {
         events.collect { event ->
@@ -67,6 +73,11 @@ fun HomeContent(
                 is HomeUiEvent.ScrollToTop -> {
                     homeState.scrollToTop {
                         currentOnIntent(HomeIntent.SetIsResettingFilter(isResetting = false))
+                    }
+                }
+                is HomeUiEvent.ShowBirthdaySaveError -> {
+                    this@LaunchedEffect.launch {
+                        homeState.snackbarHostState.showSnackbar(birthdaySaveErrorMessage)
                     }
                 }
             }

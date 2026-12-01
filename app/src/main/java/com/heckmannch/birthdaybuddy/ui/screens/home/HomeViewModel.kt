@@ -497,10 +497,20 @@ class HomeViewModel @Inject constructor(
                 }
             }
 
-            // Persists an updated birthday date for a specific contact.
+            // Persists an updated birthday date for a specific contact and notifies the UI on failure.
             is HomeIntent.UpdateBirthday -> {
-                launchSafe("update birthday") {
-                    contactRepository.updateContactBirthday(intent.contactId, intent.birthday)
+                viewModelScope.launch {
+                    val success = try {
+                        contactRepository.updateContactBirthday(intent.contactId, intent.birthday)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to update birthday", e)
+                        false
+                    }
+                    if (!success) {
+                        _eventFlow.emit(HomeUiEvent.ShowBirthdaySaveError)
+                    }
                 }
             }
 

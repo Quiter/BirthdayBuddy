@@ -38,7 +38,30 @@ class SystemContactDataSource @Inject constructor(
         private const val TAG = "SystemContactDataSource"
 
         val redundantLabels: Set<String> = ContactLabels.REDUNDANT_LABELS
+
+        /**
+         * Known messenger/VoIP sync-adapter account types whose raw contacts are managed by
+         * external apps and should not be used as targets when inserting birthday events.
+         */
+        private val READ_ONLY_MESSENGER_ACCOUNT_TYPES = setOf(
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "org.thoughtcrime.securesms",
+            "org.telegram.messenger",
+            "com.facebook.orca",
+            "com.skype.raider",
+            "com.google.android.apps.tachyon",
+            "com.viber.voip",
+            "ch.threema.app",
+            "com.discord",
+        )
     }
+
+    private data class RawContactCandidate(
+        val id: Long,
+        val accountType: String?,
+        val isReadOnly: Boolean,
+    )
 
     /**
      * System-Gruppen, die nicht dazu führen sollen, dass die Label-Bar angezeigt wird.
@@ -127,17 +150,29 @@ class SystemContactDataSource @Inject constructor(
             }
         }
 
+    /**
+     * Resolves a writable raw contact ID for the given [contactId].
+     *
+     * Filters out deleted raw contacts, raw contacts explicitly marked with
+     * `ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY`, and known read-only messenger
+     * sync-adapter account types. Returns `null` if no writable raw contact exists so that
+     * callers never fall back to writing into a read-only raw contact.
+     *
+     * @param contactId The aggregated system contact ID.
+     * @return The ID of the first writable raw contact, or `null` if none is writable.
+     */
     private fun getRawContactId(contactId: String): Long? {
         val projection = arrayOf(
             ContactsContract.RawContacts._ID,
             ContactsContract.RawContacts.ACCOUNT_TYPE,
-            ContactsContract.RawContacts.DELETED
+            ContactsContract.RawContacts.DELETED,
+            ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY,
         )
         val selection =
             "${ContactsContract.RawContacts.CONTACT_ID} = ? AND ${ContactsContract.RawContacts.DELETED} = 0"
         val selectionArgs = arrayOf(contactId)
 
-        val rawContacts = mutableListOf<Pair<Long, String?>>()
+        val rawContacts = mutableListOf<RawContactCandidate>()
 
         try {
             context.contentResolver.query(
@@ -149,36 +184,39 @@ class SystemContactDataSource @Inject constructor(
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndex(ContactsContract.RawContacts._ID)
                 val typeIdx = cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_TYPE)
+                val readOnlyIdx =
+                    cursor.getColumnIndex(ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY)
 
                 if (idIdx != -1 && typeIdx != -1) {
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(idIdx)
                         val accountType = cursor.getString(typeIdx)
-                        rawContacts.add(Pair(id, accountType))
+                        val isReadOnly = readOnlyIdx != -1 && cursor.getInt(readOnlyIdx) != 0
+                        rawContacts.add(
+                            RawContactCandidate(
+                                id = id,
+                                accountType = accountType,
+                                isReadOnly = isReadOnly,
+                            )
+                        )
                     }
                 }
             }
         } catch (e: Exception) {
-            Log.e("SystemContactDataSource", "Error querying raw contacts", e)
+            Log.e(TAG, "Error querying raw contacts", e)
         }
 
         if (rawContacts.isEmpty()) return null
 
-        val readOnlyApps = setOf(
-            "com.whatsapp",
-            "org.thoughtcrime.securesms",
-            "org.telegram.messenger",
-            "com.facebook.messenger",
-            "com.skype.raider",
-            "com.google.android.apps.tachyon",
-            "com.viber.voip"
-        )
+        val writableRawContacts = rawContacts.filterNot { it.isReadOnly }
+        if (writableRawContacts.isEmpty()) return null
 
-        val bestContact = rawContacts.firstOrNull { (_, type) ->
-            type == null || !readOnlyApps.contains(type.lowercase(Locale.ROOT))
-        } ?: rawContacts.firstOrNull()
+        val bestContact = writableRawContacts.firstOrNull { candidate ->
+            candidate.accountType == null ||
+                candidate.accountType.lowercase(Locale.ROOT) !in READ_ONLY_MESSENGER_ACCOUNT_TYPES
+        }
 
-        return bestContact?.first
+        return bestContact?.id
     }
 
     suspend fun fetchContactGroups(): Map<Long, GroupInfo> = withContext(ioDispatcher) {
