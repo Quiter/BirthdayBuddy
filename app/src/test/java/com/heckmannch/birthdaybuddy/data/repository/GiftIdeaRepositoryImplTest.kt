@@ -961,4 +961,139 @@ class GiftIdeaRepositoryImplTest {
         assertThat(finalIdeas.map { it.id }).containsExactly("idea2", "idea3")
         assertThat(converters.toGiftIdeaList(storedUserData!!.giftIdeasJson)).isEqualTo(finalIdeas)
     }
+
+    private fun createRepositoryWithRealBackupManager(): GiftIdeaRepositoryImpl {
+        every { Log.w(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
+        val realBackupManager = GiftIdeaBackupManager(
+            contactDao = contactDao,
+            contactUserDataDao = contactUserDataDao,
+            settingsDatabase = settingsDatabase,
+            giftIdeaConverters = converters,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
+        )
+        return GiftIdeaRepositoryImpl(
+            contentResolver = contentResolver,
+            contactDao = contactDao,
+            contactUserDataDao = contactUserDataDao,
+            giftIdeaBackupManager = realBackupManager,
+            contactRepository = contactRepository,
+            appDatabase = appDatabase,
+            settingsDatabase = settingsDatabase,
+            widgetUpdater = widgetUpdater,
+            giftIdeaConverters = converters,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
+        )
+    }
+
+    @Test
+    fun importGiftIdeas_persistsUserDataByLookupKey_whenContactsTableIsEmpty() =
+        runTest(createTransactionElement()) {
+            val uriString = "content://test_uri"
+            val mockUri: Uri = mock()
+            val repoWithRealBackup = createRepositoryWithRealBackupManager()
+
+            mockStatic(Uri::class.java).use { mockedStatic ->
+                mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+                val json = """
+                    [
+                        {"lookupKey": "key1", "fullName": "Anna", "giftIdeas": [{"text": "Book"}, {"text": "Tea"}]},
+                        {"lookupKey": "key2", "fullName": "Ben", "giftIdeas": [{"text": "Mug"}]},
+                        {"lookupKey": "", "fullName": "No Key", "giftIdeas": [{"text": "Ignored"}]}
+                    ]
+                """.trimIndent()
+                whenever(contentResolver.openInputStream(mockUri))
+                    .thenReturn(ByteArrayInputStream(json.toByteArray(Charsets.UTF_8)))
+                whenever(contactDao.getAllContactsImmediate()).thenReturn(emptyList())
+                whenever(contactRepository.syncContacts()).thenReturn(Unit)
+
+                val result = repoWithRealBackup.importGiftIdeas(uriString)
+
+                assertThat(result).isEqualTo(3)
+                verify(contactUserDataDao).upsertUserDataList(check { persisted ->
+                    assertThat(persisted.map { it.lookupKey }).containsExactly("key1", "key2").inOrder()
+                    assertThat(converters.toGiftIdeaList(persisted[0].giftIdeasJson).map { it.text })
+                        .containsExactly("Book", "Tea").inOrder()
+                    assertThat(converters.toGiftIdeaList(persisted[1].giftIdeasJson).map { it.text })
+                        .containsExactly("Mug")
+                })
+                verify(contactRepository).syncContacts()
+                verify(contactDao, never()).upsertContacts(any())
+            }
+        }
+
+    @Test
+    fun importGiftIdeas_skipsAmbiguousFullNameFallback_withoutOverwritingDuplicateNamedContacts() =
+        runTest(createTransactionElement()) {
+            val uriString = "content://test_uri"
+            val mockUri: Uri = mock()
+            val repoWithRealBackup = createRepositoryWithRealBackupManager()
+
+            mockStatic(Uri::class.java).use { mockedStatic ->
+                mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+                val json = """
+                    [
+                        {"lookupKey": "stale_key", "fullName": "Max Mustermann", "giftIdeas": [{"text": "Watch"}, {"text": "Book"}]}
+                    ]
+                """.trimIndent()
+                val duplicateContacts = listOf(
+                    ContactEntity(localId = 1L, contactId = "c1", lookupKey = "key1", fullName = "Max Mustermann"),
+                    ContactEntity(localId = 2L, contactId = "c2", lookupKey = "key2", fullName = "Max Mustermann"),
+                )
+                whenever(contentResolver.openInputStream(mockUri))
+                    .thenReturn(ByteArrayInputStream(json.toByteArray(Charsets.UTF_8)))
+                whenever(contactDao.getAllContactsImmediate()).thenReturn(duplicateContacts)
+
+                val result = repoWithRealBackup.importGiftIdeas(uriString)
+
+                assertThat(result).isEqualTo(0)
+                verify(contactUserDataDao, never()).upsertUserDataList(any())
+                verify(contactRepository, never()).syncContacts()
+                verify(contactDao, never()).upsertContacts(any())
+            }
+        }
+
+    @Test
+    fun importGiftIdeas_returnsTotalImportedGiftIdeasCount_andUpdatesCachedContacts() =
+        runTest(createTransactionElement()) {
+            val uriString = "content://test_uri"
+            val mockUri: Uri = mock()
+            val repoWithRealBackup = createRepositoryWithRealBackupManager()
+
+            mockStatic(Uri::class.java).use { mockedStatic ->
+                mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+                val json = """
+                    [
+                        {"lookupKey": "key1", "fullName": "Anna", "giftIdeas": [{"text": "Book"}, {"text": "Flowers"}]},
+                        {"lookupKey": "key2", "fullName": "Ben", "giftIdeas": [{"text": "Mug"}, {"text": "Shirt"}, {"text": "Pen"}]}
+                    ]
+                """.trimIndent()
+                val cachedContacts = listOf(
+                    ContactEntity(localId = 1L, contactId = "c1", lookupKey = "key1", fullName = "Anna", giftIdeasJson = "[]"),
+                    ContactEntity(localId = 2L, contactId = "c2", lookupKey = "key2", fullName = "Ben", giftIdeasJson = "[]"),
+                )
+                var storedUserData: List<ContactUserData> = emptyList()
+                whenever(contentResolver.openInputStream(mockUri))
+                    .thenReturn(ByteArrayInputStream(json.toByteArray(Charsets.UTF_8)))
+                whenever(contactDao.getAllContactsImmediate()).thenReturn(cachedContacts)
+                whenever(contactUserDataDao.getAllUserDataImmediate()).doSuspendableAnswer { storedUserData }
+                whenever(contactUserDataDao.upsertUserDataList(any())).doSuspendableAnswer { invocation ->
+                    storedUserData = invocation.getArgument(0)
+                }
+                whenever(contactRepository.syncContacts()).thenReturn(Unit)
+
+                val result = repoWithRealBackup.importGiftIdeas(uriString)
+
+                assertThat(result).isEqualTo(5)
+                verify(contactDao).upsertContacts(check { updated ->
+                    assertThat(updated).hasSize(2)
+                    assertThat(converters.toGiftIdeaList(updated[0].giftIdeasJson)).hasSize(2)
+                    assertThat(converters.toGiftIdeaList(updated[1].giftIdeasJson)).hasSize(3)
+                })
+                verify(widgetUpdater).updateWidget()
+            }
+        }
 }
