@@ -7,6 +7,7 @@ import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
 import com.heckmannch.birthdaybuddy.domain.model.NotificationRule
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.NotificationRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
@@ -18,6 +19,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.whenever
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -30,6 +32,7 @@ class GetPendingNotificationsUseCaseTest {
     private val contactRepository: ContactRepository = mock()
     private val notificationRepository: NotificationRepository = mock()
     private val settingsRepository: SettingsRepository = mock()
+    private val permissionChecker: PermissionChecker = mock()
 
     private lateinit var useCase: GetPendingNotificationsUseCase
 
@@ -37,10 +40,16 @@ class GetPendingNotificationsUseCaseTest {
 
     @Before
     fun setUp() = runTest {
+        whenever(permissionChecker.hasContactsPermission()).thenReturn(true)
         whenever(contactRepository.labelsEnabled).thenReturn(flowOf(false))
         whenever(contactRepository.labelConfigs).thenReturn(flowOf(emptyList()))
         whenever(notificationRepository.getScheduledContactLookupKeys(any(), any())).thenReturn(emptySet())
-        useCase = GetPendingNotificationsUseCase(contactRepository, notificationRepository, settingsRepository)
+        useCase = GetPendingNotificationsUseCase(
+            contactRepository = contactRepository,
+            notificationRepository = notificationRepository,
+            settingsRepository = settingsRepository,
+            permissionChecker = permissionChecker,
+        )
     }
 
     @Test
@@ -923,5 +932,27 @@ class GetPendingNotificationsUseCaseTest {
 
             assertThat(result).hasSize(2)
             assertThat(result.map { it.contacts.single().lookupKey }).containsExactly("key1", "key2")
+        }
+
+    @Test
+    fun `when contacts permission is revoked, returns empty list without querying contacts`() =
+        runTest {
+            whenever(permissionChecker.hasContactsPermission()).thenReturn(false)
+            val settings = AppSettings(notificationsEnabled = true)
+            val rule = NotificationRule(daysBefore = 0, hour = 9, minute = 0)
+            val contact = Contact(
+                contactId = "1",
+                lookupKey = "key1",
+                fullName = "Cached Contact",
+                birthday = LocalDate.of(1990, 5, 15),
+            )
+            whenever(settingsRepository.settings).thenReturn(flowOf(settings))
+            whenever(notificationRepository.getAllRulesImmediate()).thenReturn(listOf(rule))
+            whenever(contactRepository.getAllContactsImmediate()).thenReturn(listOf(contact))
+
+            val result = useCase(baseTime)
+
+            assertThat(result).isEmpty()
+            org.mockito.kotlin.verify(contactRepository, never()).getAllContactsImmediate()
         }
 }
