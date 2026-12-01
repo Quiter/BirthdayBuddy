@@ -4,7 +4,7 @@
 # ==============================================================================
 agp = "9.5.3"
 kotlin = "2.4.21"
-ksp = "2.3.12"
+ksp = "2.3.14"
 coreKtx = "1.19.1"
 splashscreen = "1.2.0"
 
@@ -15,7 +15,7 @@ composeBom = "2026.11.01"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 material = "1.14.0"
-materialColorUtilities = "6.0.0"
+materialColorUtilities = "6.1.0"
 coil = "3.6.3"
 haze = "2.1.0"
 
@@ -61,10 +61,10 @@ truth = "1.4.5"
 # - mockitoKotlin & mockitoAndroid: Für instrumentierte Tests (androidTest auf ART/Dexmaker) und Standard-Unit-Tests
 # - mockk: Für JVM Unit-Tests (src/test) mit Bedarf an Kotlin-spezifischem Mocking (mockkStatic, mockkObject, spyk)
 mockitoKotlin = "6.4.0"
-mockitoAndroid = "5.24.0"
+mockitoAndroid = "5.25.0"
 mockk = "1.14.12"
 json = "20260814"
-roborazzi = "1.79.0"
+roborazzi = "1.80.0"
 robolectric = "4.18.1"
 baselineprofile = "1.5.0"
 profileinstaller = "1.4.1"
