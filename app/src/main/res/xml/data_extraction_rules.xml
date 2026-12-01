@@ -12,9 +12,14 @@
             path="settings_database-wal" />
     </cloud-backup>
     <device-transfer>
-        <!-- Bei Gerätetransfer kann der Cache mitgenommen werden -->
         <include
-            domain="root"
-            path="." />
+            domain="database"
+            path="settings_database" />
+        <include
+            domain="database"
+            path="settings_database-shm" />
+        <include
+            domain="database"
+            path="settings_database-wal" />
     </device-transfer>
 </data-extraction-rules>
