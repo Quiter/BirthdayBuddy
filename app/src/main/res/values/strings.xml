@@ -71,6 +71,9 @@
     <string name="notifications_empty">No reminders scheduled</string>
     <string name="notifications_permission_missing_desc">To receive notifications, BirthdayBuddy needs permission to send you notices.</string>
     <string name="notifications_permission_btn">Grant permission</string>
+    <string name="notifications_exact_alarm_title">Exact alarms not enabled</string>
+    <string name="notifications_exact_alarm_desc">Without permission for exact alarms, Android may delay birthday reminders during power-saving mode. Allow exact alarms for reliable, on-time notifications.</string>
+    <string name="notifications_exact_alarm_btn">Allow exact alarms</string>
     <string name="notifications_planned_header">Scheduled Reminders</string>
     <string name="notifications_delete">Delete</string>
 

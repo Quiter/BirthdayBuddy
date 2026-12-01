@@ -2,6 +2,8 @@ package com.heckmannch.birthdaybuddy.util
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.google.common.truth.Truth.assertThat
@@ -41,6 +43,7 @@ class AlarmSchedulerTest {
 
     private val context = mockk<Context>(relaxed = true)
     private val alarmManager = mockk<AlarmManager>(relaxed = true)
+    private val appWidgetManager = mockk<AppWidgetManager>(relaxed = true)
     private val notificationRepository = mockk<NotificationRepository>(relaxed = true)
     private val settingsRepository = mockk<SettingsRepository>(relaxed = true)
     private val repositoryProvider = Provider { notificationRepository }
@@ -60,6 +63,11 @@ class AlarmSchedulerTest {
 
         mockkConstructor(Intent::class)
         every { anyConstructed<Intent>().setAction(any()) } returns mockk(relaxed = true)
+
+        mockkConstructor(ComponentName::class)
+        mockkStatic(AppWidgetManager::class)
+        every { AppWidgetManager.getInstance(any()) } returns appWidgetManager
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf(1)
 
         mockkStatic(PendingIntent::class)
         every {
@@ -211,6 +219,52 @@ class AlarmSchedulerTest {
     }
 
     @Test
+    fun `scheduleNextWidgetUpdateAlarm - no placed widgets - cancels alarm and returns null`() {
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf()
+        val now = LocalDateTime.of(2026, 9, 7, 14, 30, 0)
+
+        val result = scheduler.scheduleNextWidgetUpdateAlarm(now = now)
+
+        assertThat(result).isNull()
+        verify(exactly = 1) { alarmManager.cancel(any<PendingIntent>()) }
+        verify(exactly = 0) { alarmManager.setExactAndAllowWhileIdle(any(), any(), any()) }
+        verify(exactly = 0) { alarmManager.setAndAllowWhileIdle(any(), any(), any()) }
+    }
+
+    @Test
+    fun `scheduleNextWidgetUpdateAlarm - null AppWidgetManager - cancels alarm and returns null`() {
+        every { AppWidgetManager.getInstance(any()) } returns null
+        val now = LocalDateTime.of(2026, 9, 7, 14, 30, 0)
+
+        val result = scheduler.scheduleNextWidgetUpdateAlarm(now = now)
+
+        assertThat(result).isNull()
+        verify(exactly = 1) { alarmManager.cancel(any<PendingIntent>()) }
+        verify(exactly = 0) { alarmManager.setExactAndAllowWhileIdle(any(), any(), any()) }
+    }
+
+    @Test
+    fun `scheduleNextWidgetUpdateAlarmOnWidgetEnabled - schedules even if getAppWidgetIds is empty`() {
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf()
+        val now = LocalDateTime.of(2026, 9, 7, 14, 30, 0)
+        val expectedMillis = LocalDateTime.of(2026, 9, 8, 0, 1, 0)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+        val result = scheduler.scheduleNextWidgetUpdateAlarmOnWidgetEnabled(now = now)
+
+        assertThat(result).isEqualTo(expectedMillis)
+        verify(exactly = 1) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                expectedMillis,
+                any<PendingIntent>(),
+            )
+        }
+    }
+
+    @Test
     fun `cancelWidgetUpdateAlarm - cancels pending intent and alarm in manager`() {
         val pendingIntent = mockk<PendingIntent>(relaxed = true)
         every {
@@ -340,6 +394,25 @@ class AlarmSchedulerTest {
         val result = scheduler.scheduleNextNotificationAlarm(rules)
 
         assertThat(result).isEqualTo(expectedMillis)
+    }
+
+    @Test
+    fun `rescheduleAllAlarms - no placed widgets - schedules notification alarm and cancels widget alarm`() = runTest {
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf()
+        val rules = listOf(NotificationRule(daysBefore = 0, hour = 9, minute = 0))
+        coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(notificationsEnabled = true)
+        coEvery { notificationRepository.getAllRulesImmediate() } returns rules
+
+        scheduler.rescheduleAllAlarms()
+
+        verify(exactly = 1) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                any(),
+                any<PendingIntent>(),
+            )
+        }
+        verify(exactly = 1) { alarmManager.cancel(any<PendingIntent>()) }
     }
 
     @Test

@@ -25,16 +25,19 @@ import java.util.concurrent.TimeUnit
  * Worker to trigger updating the app widget.
  *
  * Widget-Update-Strategie (Single-Path):
- * - Ausführung & Retry-Mechanismus: [BirthdayWidgetWorker] wird asynchron durch [WidgetUpdateAlarmReceiver.enqueueImmediateWork]
- *   angestoßen, sobald der exakte Mitternachts-Alarm feuert. Bei temporären Ausfällen oder Ressourcenengpässen
- *   liefert [doWork] [Result.retry] zurück, sodass WorkManager das Update mit linearem Backoff zuverlässig wiederholt.
+ * - Ausführung & Retry-Mechanismus: [BirthdayWidgetWorker] wird asynchron durch [enqueueImmediateWork]
+ *   (aus [WidgetUpdateAlarmReceiver]) angestoßen, sobald der exakte Mitternachts-Alarm feuert.
+ *   Vor dem Einplanen und vor der Ausführung wird über [BirthdayWidgetReceiver.hasPlacedWidgets]
+ *   geprüft, ob mindestens ein Widget auf dem Homescreen platziert ist; anderenfalls werden
+ *   bestehende Widget-Alarme bzw. geplante Unique-Jobs storniert. Bei temporären Ausfällen oder
+ *   Ressourcenengpässen liefert [doWork] [Result.retry] zurück, sodass WorkManager das Update mit
+ *   linearem Backoff zuverlässig wiederholt.
  * - Deterministisches Scheduling: Das tägliche Scheduling für Mitternacht erfolgt primär über [AlarmScheduler]
  *   mittels [android.app.AlarmManager.setExactAndAllowWhileIdle]. WorkManager wird NICHT für verzögerte 24h-Dauerläufe
  *   genutzt, um Doze-Mode-Verzögerungen zu vermeiden.
  *
  * @property widgetUpdater Abstraction for updating the application widget.
  * @property alarmScheduler Scheduler for setting exact alarms.
- * @property clock Abstraction for system time.
  */
 @HiltWorker
 class BirthdayWidgetWorker @AssistedInject constructor(
@@ -45,6 +48,10 @@ class BirthdayWidgetWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, workerParameters) {
 
     override suspend fun doWork(): Result {
+        if (!BirthdayWidgetReceiver.hasPlacedWidgets(context)) {
+            alarmScheduler.cancelWidgetUpdateAlarm()
+            return Result.success()
+        }
         return try {
             widgetUpdater.updateWidget()
             // Schedule the next run for tomorrow midnight cleanly and deterministically via AlarmScheduler.
@@ -66,9 +73,16 @@ class BirthdayWidgetWorker @AssistedInject constructor(
 
         /**
          * Enqueues the widget worker immediately to update Glance widgets (called by [WidgetUpdateAlarmReceiver]).
+         *
+         * If no [BirthdayWidgetReceiver] instances are placed on the homescreen, cancels any existing
+         * unique widget work instead of enqueueing a new job.
          */
         @JvmStatic
         fun enqueueImmediateWork(context: Context) {
+            if (!BirthdayWidgetReceiver.hasPlacedWidgets(context)) {
+                cancelScheduledWork(context)
+                return
+            }
             val request = OneTimeWorkRequestBuilder<BirthdayWidgetWorker>()
                 // Linearer Backoff (10s), um zeitkritische Widget-Aktualisierungen bei temporären Fehlern rasch zu wiederholen
                 .setBackoffCriteria(BackoffPolicy.LINEAR, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS)
@@ -80,6 +94,14 @@ class BirthdayWidgetWorker @AssistedInject constructor(
                 ExistingWorkPolicy.REPLACE,
                 request,
             )
+        }
+
+        /**
+         * Cancels any pending or enqueued unique widget update work in [WorkManager].
+         */
+        @JvmStatic
+        fun cancelScheduledWork(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
         }
 
         @VisibleForTesting

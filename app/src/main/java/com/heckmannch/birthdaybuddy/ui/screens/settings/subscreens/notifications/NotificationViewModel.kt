@@ -25,22 +25,28 @@ class NotificationViewModel @Inject constructor(
     private val _hasNotificationPermission =
         MutableStateFlow(permissionChecker.hasNotificationPermission())
 
+    private val _canScheduleExactAlarms =
+        MutableStateFlow(permissionChecker.canScheduleExactAlarms())
+
     val uiState: StateFlow<NotificationUiState> = combine(
         settingsRepository.settings,
         notificationRepository.allRules,
-        _hasNotificationPermission
-    ) { settings, rules, hasPermission ->
+        _hasNotificationPermission,
+        _canScheduleExactAlarms,
+    ) { settings, rules, hasPermission, canScheduleExactAlarms ->
         NotificationUiState(
             notificationsEnabled = settings.notificationsEnabled,
             persistentNotifications = settings.persistentNotifications,
             notificationRules = rules,
-            hasSystemNotificationPermission = hasPermission
+            hasSystemNotificationPermission = hasPermission,
+            canScheduleExactAlarms = canScheduleExactAlarms,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = NotificationUiState(
-            hasSystemNotificationPermission = permissionChecker.hasNotificationPermission()
+            hasSystemNotificationPermission = permissionChecker.hasNotificationPermission(),
+            canScheduleExactAlarms = permissionChecker.canScheduleExactAlarms(),
         )
     )
 
@@ -158,6 +164,7 @@ class NotificationViewModel @Inject constructor(
 
     private fun refreshPermissionStatus() {
         _hasNotificationPermission.value = permissionChecker.hasNotificationPermission()
+        _canScheduleExactAlarms.value = permissionChecker.canScheduleExactAlarms()
     }
 }
 

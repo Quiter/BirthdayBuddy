@@ -256,4 +256,11 @@ class AndroidPermissionCheckerTest {
             ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR)
         }
     }
+
+    // --- Exact Alarm Permission Tests (pre-S JVM default) ---
+
+    @Test
+    fun canScheduleExactAlarms_belowApi31_returnsTrue() {
+        assertTrue(permissionChecker.canScheduleExactAlarms())
+    }
 }

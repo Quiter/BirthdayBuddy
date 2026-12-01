@@ -12,6 +12,7 @@ import com.heckmannch.birthdaybuddy.domain.model.NotificationRule
 import com.heckmannch.birthdaybuddy.domain.repository.NotificationRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.notification.NotificationAlarmReceiver
+import com.heckmannch.birthdaybuddy.widget.BirthdayWidgetReceiver
 import com.heckmannch.birthdaybuddy.widget.WidgetUpdateAlarmReceiver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -138,23 +139,60 @@ class AlarmScheduler @Inject constructor(
     }
 
     /**
-     * Schedules the next exact widget update alarm for midnight (00:01 AM) based on the current time.
+     * Schedules the next exact widget update alarm for midnight (00:01 AM) based on the current time
+     * if at least one [BirthdayWidgetReceiver] instance is placed on the homescreen.
      *
-     * @return The epoch millisecond timestamp for which the widget alarm was scheduled, or `null` if unavailable.
+     * If no widgets are placed, cancels any pending widget update alarm and returns `null`.
+     *
+     * @return The epoch millisecond timestamp for which the widget alarm was scheduled, or `null` if cancelled/unavailable.
      */
     fun scheduleNextWidgetUpdateAlarm(): Long? =
         scheduleNextWidgetUpdateAlarm(clock.nowLocalDateTime())
 
     /**
-     * Schedules the next exact widget update alarm for midnight (00:01 AM) based on a reference time.
+     * Schedules the next exact widget update alarm for midnight (00:01 AM) based on a reference time
+     * if at least one [BirthdayWidgetReceiver] instance is placed on the homescreen.
      *
      * Ensures the date rollover has completed so that homescreen widgets display
-     * correct countdowns and birthday highlights for the new day.
+     * correct countdowns and birthday highlights for the new day. If no widgets are placed,
+     * cancels any existing widget update alarm instead of scheduling a new wakeup.
      *
      * @param now The current date and time for calculation.
+     * @return The epoch millisecond timestamp for which the widget alarm was scheduled, or `null` if cancelled/unavailable.
+     */
+    fun scheduleNextWidgetUpdateAlarm(now: LocalDateTime): Long? =
+        scheduleWidgetUpdateAlarmInternal(now = now, requirePlacedWidget = true)
+
+    /**
+     * Schedules the next midnight widget update alarm unconditionally when the first widget
+     * instance is enabled via [BirthdayWidgetReceiver.onEnabled].
+     *
+     * Avoids OEM/launcher timing races where `ACTION_APPWIDGET_ENABLED` arrives before
+     * `AppWidgetManager.getAppWidgetIds` reflects the newly bound widget ID.
+     *
      * @return The epoch millisecond timestamp for which the widget alarm was scheduled, or `null` if unavailable.
      */
-    fun scheduleNextWidgetUpdateAlarm(now: LocalDateTime): Long? {
+    internal fun scheduleNextWidgetUpdateAlarmOnWidgetEnabled(): Long? =
+        scheduleNextWidgetUpdateAlarmOnWidgetEnabled(clock.nowLocalDateTime())
+
+    /**
+     * Schedules the next midnight widget update alarm unconditionally based on a reference time.
+     *
+     * @param now The reference date and time for calculation.
+     * @return The epoch millisecond timestamp for which the widget alarm was scheduled, or `null` if unavailable.
+     */
+    internal fun scheduleNextWidgetUpdateAlarmOnWidgetEnabled(now: LocalDateTime): Long? =
+        scheduleWidgetUpdateAlarmInternal(now = now, requirePlacedWidget = false)
+
+    private fun scheduleWidgetUpdateAlarmInternal(
+        now: LocalDateTime,
+        requirePlacedWidget: Boolean,
+    ): Long? {
+        if (requirePlacedWidget && !BirthdayWidgetReceiver.hasPlacedWidgets(context)) {
+            cancelWidgetUpdateAlarm()
+            return null
+        }
+
         val targetTime = LocalTime.of(0, 1)
         var targetDateTime = LocalDateTime.of(now.toLocalDate(), targetTime)
         if (!targetDateTime.isAfter(now)) {

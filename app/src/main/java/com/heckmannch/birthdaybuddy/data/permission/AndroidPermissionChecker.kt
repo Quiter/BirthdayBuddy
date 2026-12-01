@@ -1,10 +1,13 @@
 package com.heckmannch.birthdaybuddy.data.permission
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.getSystemService
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -35,6 +38,10 @@ class AndroidPermissionChecker @Inject constructor(
     override fun hasCalendarPermission(): Boolean =
         isGranted(Manifest.permission.READ_CALENDAR) &&
             isGranted(Manifest.permission.WRITE_CALENDAR)
+
+    override fun canScheduleExactAlarms(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            context.getSystemService<AlarmManager>()?.canScheduleExactAlarms() == true
 
     private fun isGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(
