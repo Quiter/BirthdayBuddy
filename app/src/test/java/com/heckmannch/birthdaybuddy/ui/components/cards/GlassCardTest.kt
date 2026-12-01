@@ -5,20 +5,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.domain.model.ThemeMode
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsItem
+import com.heckmannch.birthdaybuddy.ui.model.BirthdayTier
 import com.heckmannch.birthdaybuddy.ui.model.LabelManagementModel
 import com.heckmannch.birthdaybuddy.ui.model.SampleData
 import com.heckmannch.birthdaybuddy.ui.screens.labels.components.LabelCard
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
+import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidBlue
+import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidGradient
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilverGradient
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilverLightGradient
+import com.heckmannch.birthdaybuddy.ui.theme.GlassDarkContentColor
+import com.heckmannch.birthdaybuddy.ui.theme.GlassLightContentColor
 import com.heckmannch.birthdaybuddy.ui.theme.LabelHiddenDarkStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelHiddenLightStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelIgnoredDarkStart
@@ -240,5 +248,167 @@ class GlassCardTest {
 
         assertThat(lightSilver).isEqualTo(BirthdaySilverLightGradient)
         assertThat(darkSilver).isEqualTo(BirthdaySilverGradient)
+    }
+
+    @Test
+    fun pastelBackgrounds_receiveDarkContentWithWcagAaContrast() {
+        // Pastel colors whose linear relative luminance can fall below 0.5f (~0.38..0.48)
+        // yet strongly favor dark text (> 8:1) over white text (~2:1).
+        val pastels = listOf(
+            Color(0xFF64B5F6), // Pastel sky blue (luminance ~0.42)
+            Color(0xFF81C784), // Pastel mint green (luminance ~0.47)
+            Color(0xFFCE93D8), // Pastel lavender (luminance ~0.39)
+            Color(0xFFFFF59D), // Pastel lemon yellow
+            LabelIgnoredLightStart,
+            LabelHiddenLightStart
+        )
+
+        var resolvedStyles: List<GlassCardStyle> = emptyList()
+        composeRule.setContent {
+            BirthdayBuddyTheme(themeMode = ThemeMode.LIGHT) {
+                val base = glassCardStyle()
+                resolvedStyles = pastels.map { base.onFill(it) }
+            }
+        }
+
+        pastels.zip(resolvedStyles).forEach { (pastel, style) ->
+            assertThat(pastel.requiresLightContent()).isFalse()
+            assertThat(pastel.contrastingContent()).isEqualTo(GlassDarkContentColor)
+            assertThat(style.titleColor).isEqualTo(GlassDarkContentColor)
+            assertThat(style.titleStyle.shadow).isNull()
+            assertThat(pastel.contrastRatio(style.titleColor)).isAtLeast(4.5f)
+        }
+    }
+
+    @Test
+    fun birthdayKidRainbowGradient_receivesDarkTextWithWcagAaContrastAcrossAllStops() {
+        var lightKidStyle: GlassCardStyle? = null
+        var darkKidStyle: GlassCardStyle? = null
+        val childToday = SampleData.contact3.copy(
+            isToday = true,
+            daysUntilNext = 0,
+            nextAge = 5,
+            birthdayTier = BirthdayTier.CHILD
+        )
+
+        composeRule.setContent {
+            BirthdayBuddyTheme(themeMode = ThemeMode.LIGHT) {
+                lightKidStyle = glassCardStyle().onCard(BirthdayKidGradient)
+                BirthdayCard(
+                    contact = childToday,
+                    onClick = {}
+                )
+            }
+            BirthdayBuddyTheme(themeMode = ThemeMode.DARK) {
+                darkKidStyle = glassCardStyle().onCard(BirthdayKidGradient)
+            }
+        }
+
+        val resolvedLight = checkNotNull(lightKidStyle)
+        val resolvedDark = checkNotNull(darkKidStyle)
+
+        assertThat(resolvedLight.titleColor).isEqualTo(GlassDarkContentColor)
+        assertThat(resolvedLight.titleStyle.shadow).isNull()
+        assertThat(resolvedDark.titleColor).isEqualTo(GlassDarkContentColor)
+        assertThat(resolvedDark.titleStyle.shadow).isNull()
+
+        BirthdayKidGradient.forEach { stop ->
+            assertThat(stop.contrastRatio(resolvedLight.titleColor)).isAtLeast(4.5f)
+            assertThat(stop.contrastRatio(resolvedDark.titleColor)).isAtLeast(4.5f)
+        }
+
+        val titleTextResults = mutableListOf<TextLayoutResult>()
+        val titleNode = composeRule.onNodeWithText(childToday.fullName, useUnmergedTree = true)
+            .fetchSemanticsNode()
+        assertThat(titleNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(titleTextResults)).isTrue()
+        assertThat(titleTextResults.single().layoutInput.style.color).isEqualTo(GlassDarkContentColor)
+    }
+
+    @Test
+    fun darkBackgrounds_retainLightTextWithWcagAaContrast() {
+        var darkDefaultGradient: List<Color> = emptyList()
+        var darkIgnoredGradient: List<Color> = emptyList()
+        var darkHiddenGradient: List<Color> = emptyList()
+        var defaultStyle: GlassCardStyle? = null
+        var ignoredStyle: GlassCardStyle? = null
+        var hiddenStyle: GlassCardStyle? = null
+        var navyStyle: GlassCardStyle? = null
+        val deepNavy = Color(0xFF1A237E)
+
+        composeRule.setContent {
+            BirthdayBuddyTheme(themeMode = ThemeMode.DARK) {
+                val base = glassCardStyle()
+                darkDefaultGradient = defaultCardGradient()
+                darkIgnoredGradient = labelIgnoredCardGradient()
+                darkHiddenGradient = labelHiddenCardGradient()
+
+                defaultStyle = base.onCard(darkDefaultGradient)
+                ignoredStyle = base.onCard(darkIgnoredGradient)
+                hiddenStyle = base.onCard(darkHiddenGradient)
+                navyStyle = base.onFill(deepNavy)
+            }
+        }
+
+        assertThat(deepNavy.requiresLightContent()).isTrue()
+        assertThat(deepNavy.contrastingContent()).isEqualTo(GlassLightContentColor)
+        assertThat(checkNotNull(navyStyle).titleColor).isEqualTo(GlassLightContentColor)
+        assertThat(deepNavy.contrastRatio(GlassLightContentColor)).isAtLeast(4.5f)
+
+        listOf(
+            darkDefaultGradient to checkNotNull(defaultStyle),
+            darkIgnoredGradient to checkNotNull(ignoredStyle),
+            darkHiddenGradient to checkNotNull(hiddenStyle)
+        ).forEach { (gradient, style) ->
+            assertThat(style.titleColor).isEqualTo(GlassLightContentColor)
+            assertThat(style.titleStyle.shadow).isNotNull()
+            gradient.forEach { stop ->
+                assertThat(stop.contrastRatio(style.titleColor)).isAtLeast(4.5f)
+            }
+        }
+    }
+
+    @Test
+    fun glassCardStyle_resolvesSemiTransparentFlatFillsAndAllGradientStops() {
+        var lightBase: GlassCardStyle? = null
+        var darkBase: GlassCardStyle? = null
+
+        composeRule.setContent {
+            BirthdayBuddyTheme(themeMode = ThemeMode.LIGHT) {
+                lightBase = glassCardStyle()
+            }
+            BirthdayBuddyTheme(themeMode = ThemeMode.DARK) {
+                darkBase = glassCardStyle()
+            }
+        }
+
+        val resolvedLightBase = checkNotNull(lightBase)
+        val resolvedDarkBase = checkNotNull(darkBase)
+
+        // Subtle black tint on a light card stays light after compositing over cardColor
+        val subtleBlackOverlay = Color.Black.copy(alpha = 0.15f)
+        val lightOverlayStyle = resolvedLightBase.onFill(subtleBlackOverlay)
+        val compositedLightOverlay = subtleBlackOverlay.compositeOver(resolvedLightBase.cardColor)
+        assertThat(lightOverlayStyle.titleColor).isEqualTo(GlassDarkContentColor)
+        assertThat(compositedLightOverlay.contrastRatio(lightOverlayStyle.titleColor)).isAtLeast(4.5f)
+
+        // flatFill(BirthdayKidBlue) composited over light cardColor gets dark content (>= 4.5:1)
+        val flatKidFill = resolvedLightBase.flatFill(BirthdayKidBlue)
+        val flatKidStyle = resolvedLightBase.onFill(flatKidFill)
+        val compositedKidFill = flatKidFill.compositeOver(resolvedLightBase.cardColor)
+        assertThat(flatKidStyle.titleColor).isEqualTo(GlassDarkContentColor)
+        assertThat(compositedKidFill.contrastRatio(flatKidStyle.titleColor)).isAtLeast(4.5f)
+
+        // Subtle white tint on a dark card stays dark after compositing over cardColor
+        val subtleWhiteOverlay = Color.White.copy(alpha = 0.12f)
+        val darkOverlayStyle = resolvedDarkBase.onFill(subtleWhiteOverlay)
+        val compositedDarkOverlay = subtleWhiteOverlay.compositeOver(resolvedDarkBase.cardColor)
+        assertThat(darkOverlayStyle.titleColor).isEqualTo(GlassLightContentColor)
+        assertThat(compositedDarkOverlay.contrastRatio(darkOverlayStyle.titleColor)).isAtLeast(4.5f)
+
+        // Multi-stop gradient with near-black start + grey stops: blend() alone would pick black text
+        // (1.03:1 on 0xFF050505), whereas per-stop worst-case contrast keeps white text readable.
+        val mixedStops = listOf(Color(0xFF050505), Color(0xFFB0B0B0), Color(0xFFB0B0B0))
+        val mixedStyle = resolvedDarkBase.onCard(mixedStops)
+        assertThat(mixedStyle.titleColor).isEqualTo(GlassLightContentColor)
     }
 }

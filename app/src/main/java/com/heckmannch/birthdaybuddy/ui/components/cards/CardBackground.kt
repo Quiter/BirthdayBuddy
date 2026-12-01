@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.heckmannch.birthdaybuddy.ui.theme.GlassDarkContentColor
 import com.heckmannch.birthdaybuddy.ui.theme.GlassLightContentColor
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 val LocalCardBackground = compositionLocalOf<Color?> { null }
 val LocalAccent = compositionLocalOf<Color?> { null }
@@ -42,8 +44,44 @@ fun List<Color>.blend(): Color = when {
     )
 }
 
-fun Color.requiresLightContent(): Boolean = luminance() < 0.5f
+private const val WcagContrastOffset = 0.05f
 
+/**
+ * Computes the WCAG 2.1 contrast ratio `(max(L1, L2) + 0.05f) / (min(L1, L2) + 0.05f)` between
+ * this [Color] and [other] using relative sRGB luminances (`1f` to `21f`).
+ *
+ * Semi-transparent colors should be composited over their backing surface via `compositeOver`
+ * before measuring contrast.
+ */
+fun Color.contrastRatio(other: Color): Float {
+    val l1 = luminance()
+    val l2 = other.luminance()
+    return (max(l1, l2) + WcagContrastOffset) / (min(l1, l2) + WcagContrastOffset)
+}
+
+/**
+ * Returns `true` when [GlassLightContentColor] achieves a higher WCAG 2.1 contrast ratio against
+ * this background color than [GlassDarkContentColor].
+ */
+fun Color.requiresLightContent(): Boolean =
+    contrastRatio(GlassLightContentColor) > contrastRatio(GlassDarkContentColor)
+
+/**
+ * Returns `true` when [GlassLightContentColor] achieves a higher worst-case (minimum) WCAG 2.1
+ * contrast ratio across all stops in this gradient color list than [GlassDarkContentColor],
+ * ensuring no region of a multi-stop card gradient becomes unreadable.
+ */
+fun List<Color>.requiresLightContent(): Boolean {
+    if (isEmpty()) return false
+    val minLightContrast = minOf { it.contrastRatio(GlassLightContentColor) }
+    val minDarkContrast = minOf { it.contrastRatio(GlassDarkContentColor) }
+    return minLightContrast > minDarkContrast
+}
+
+/**
+ * Returns whichever of [GlassLightContentColor] or [GlassDarkContentColor] achieves the higher
+ * WCAG 2.1 contrast ratio against this background color.
+ */
 fun Color.contrastingContent(): Color =
     if (requiresLightContent()) GlassLightContentColor else GlassDarkContentColor
 

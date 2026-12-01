@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardChipContainer
@@ -61,26 +62,52 @@ data class GlassCardStyle(
     fun flatFill(color: Color?): Color =
         if (monochrome || color == null) cardColor else color.copy(alpha = FILL_ALPHA)
 
-    fun onCard(gradientColors: List<Color>): GlassCardStyle = onFill(cardColors(gradientColors).blend())
+    /**
+     * Adapts foreground colors and text shadows for legibility across all stops of [gradientColors].
+     *
+     * Semi-transparent stops (such as [flatFill]) are composited over [cardColor] before measuring
+     * WCAG 2.1 contrast against [GlassLightContentColor] and [GlassDarkContentColor], choosing the
+     * foreground color that maximizes the minimum contrast across all gradient stops.
+     */
+    fun onCard(gradientColors: List<Color>): GlassCardStyle {
+        if (monochrome) return this
 
+        val stops = cardColors(gradientColors)
+        if (stops.size == 1) return onFill(stops.first())
+
+        val resolvedStops = stops.map(::resolveOverCard)
+        if (resolvedStops.requiresLightContent()) return this
+
+        return withDarkContent()
+    }
+
+    /**
+     * Adapts foreground colors and text shadows for a single solid or semi-transparent [color] fill,
+     * compositing semi-transparent fills over [cardColor] prior to WCAG 2.1 contrast evaluation.
+     */
     fun onFill(color: Color?): GlassCardStyle {
         if (monochrome) return this
 
-        val fill = color ?: cardColor
-        if (fill.requiresLightContent()) return this
+        val resolvedFill = resolveOverCard(color ?: cardColor)
+        if (resolvedFill.requiresLightContent()) return this
 
-        return copy(
-            titleColor = GlassDarkContentColor,
-            subtitleColor = GlassDarkContentColor.copy(alpha = subtitleColor.alpha),
-            titleStyle = titleStyle.copy(shadow = null),
-            subtitleStyle = subtitleStyle.copy(shadow = null),
-            chipContainerColor = GlassDarkContentColor.copy(alpha = chipContainerColor.alpha),
-            chipContentColor = GlassDarkContentColor,
-            actionContainerColor = GlassDarkContentColor,
-            actionContentColor = GlassLightContentColor,
-            markContainerColor = GlassDarkContentColor.copy(alpha = markContainerColor.alpha)
-        )
+        return withDarkContent()
     }
+
+    private fun resolveOverCard(color: Color): Color =
+        if (color.alpha < 1f) color.compositeOver(cardColor) else color
+
+    private fun withDarkContent(): GlassCardStyle = copy(
+        titleColor = GlassDarkContentColor,
+        subtitleColor = GlassDarkContentColor.copy(alpha = subtitleColor.alpha),
+        titleStyle = titleStyle.copy(shadow = null),
+        subtitleStyle = subtitleStyle.copy(shadow = null),
+        chipContainerColor = GlassDarkContentColor.copy(alpha = chipContainerColor.alpha),
+        chipContentColor = GlassDarkContentColor,
+        actionContainerColor = GlassDarkContentColor,
+        actionContentColor = GlassLightContentColor,
+        markContainerColor = GlassDarkContentColor.copy(alpha = markContainerColor.alpha)
+    )
 
     companion object {
         const val FILL_ALPHA = AlphaGlassCardFillEnd
