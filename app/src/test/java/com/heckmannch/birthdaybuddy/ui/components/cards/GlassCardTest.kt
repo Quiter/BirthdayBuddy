@@ -17,10 +17,13 @@ import com.heckmannch.birthdaybuddy.ui.model.LabelManagementModel
 import com.heckmannch.birthdaybuddy.ui.model.SampleData
 import com.heckmannch.birthdaybuddy.ui.screens.labels.components.LabelCard
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
+import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilverGradient
+import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilverLightGradient
 import com.heckmannch.birthdaybuddy.ui.theme.LabelHiddenDarkStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelHiddenLightStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelIgnoredDarkStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelIgnoredLightStart
+import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.defaultCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.labelHiddenCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.labelIgnoredCardGradient
@@ -219,5 +222,23 @@ class GlassCardTest {
         assertThat(lightHidden.first()).isEqualTo(LabelHiddenLightStart)
         assertThat(darkIgnored.first()).isEqualTo(LabelIgnoredDarkStart)
         assertThat(darkHidden.first()).isEqualTo(LabelHiddenDarkStart)
+    }
+
+    @Test
+    fun birthdaySilverCardGradient_resolvesMetallicSilverForLightAndDarkThemes() {
+        var lightSilver: List<Color> = emptyList()
+        var darkSilver: List<Color> = emptyList()
+
+        composeRule.setContent {
+            BirthdayBuddyTheme(themeMode = ThemeMode.LIGHT) {
+                lightSilver = birthdaySilverCardGradient()
+            }
+            BirthdayBuddyTheme(themeMode = ThemeMode.DARK) {
+                darkSilver = birthdaySilverCardGradient()
+            }
+        }
+
+        assertThat(lightSilver).isEqualTo(BirthdaySilverLightGradient)
+        assertThat(darkSilver).isEqualTo(BirthdaySilverGradient)
     }
 }

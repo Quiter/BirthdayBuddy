@@ -20,8 +20,13 @@ val PixelBlue = Color(0xFF1A73E8)
 val BirthdayGold = Color(0xFFFFD700)
 val BirthdayGoldEnd = Color(0xFFFFB700)
 val BirthdayGoldLight = Color(0xFFC67C00)
-val BirthdaySilver = Color(0xFFC0C0C0)
-val BirthdaySilverEnd = Color(0xFFB0BEC5)
+val BirthdaySilver = Color(0xFFD6DCE2)
+val BirthdaySilverMid = Color(0xFFC2CCD6)
+val BirthdaySilverEnd = Color(0xFFCFD7DF)
+val BirthdaySilverLightStart = Color(0xFFC8D0D8)
+val BirthdaySilverLightMid = Color(0xFFAEB9C4)
+val BirthdaySilverLightEnd = Color(0xFFBAC4CE)
+val BirthdaySilverLight = Color(0xFF546E7A)
 val BirthdayKidBlue = Color(0xFF4285F4)
 val BirthdayKidPink = Color(0xFFF06292)
 val BirthdayKidAmber = Color(0xFFFFB300)
@@ -43,7 +48,8 @@ val GlassShadowColor = Color.Black
 
 // Birthday Card Gradients
 val BirthdayGoldGradient = listOf(BirthdayGold, BirthdayGoldEnd)
-val BirthdaySilverGradient = listOf(BirthdaySilver, BirthdaySilverEnd)
+val BirthdaySilverGradient = listOf(BirthdaySilver, BirthdaySilverMid, BirthdaySilverEnd)
+val BirthdaySilverLightGradient = listOf(BirthdaySilverLightStart, BirthdaySilverLightMid, BirthdaySilverLightEnd)
 val BirthdayKidGradient = KidColors
 
 // Label Card Status Colors (Light & Dark tuned for WCAG contrast with GlassCardStyle)
@@ -61,6 +67,10 @@ val birthdayGoldColor: Color
     @Composable
     get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BirthdayGold else BirthdayGoldLight
 
+val birthdaySilverColor: Color
+    @Composable
+    get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BirthdaySilver else BirthdaySilverLight
+
 val birthdayKidAmberColor: Color
     @Composable
     get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BirthdayKidAmber else BirthdayKidAmberLight
@@ -75,13 +85,17 @@ fun defaultCardGradient(): List<Color> = listOf(
 )
 
 /**
- * Gradient used for regular birthdays occurring today.
+ * Metallic silver gradient used for non-milestone and half-milestone birthdays occurring today.
+ * Tuned separately for dark and light surfaces so the metallic sheen stays luminous across the
+ * full card width and clearly distinct from [defaultCardGradient].
  */
 @Composable
-fun birthdayRegularTodayCardGradient(): List<Color> = listOf(
-    MaterialTheme.colorScheme.primaryContainer,
-    MaterialTheme.colorScheme.surfaceContainerHigh
-)
+fun birthdaySilverCardGradient(): List<Color> =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        BirthdaySilverGradient
+    } else {
+        BirthdaySilverLightGradient
+    }
 
 /**
  * Gradient used for ignored label cards (red).

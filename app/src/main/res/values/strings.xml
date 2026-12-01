@@ -108,6 +108,10 @@
     <string name="notif_action_done">Done</string>
     <string name="notif_action_settings">Settings</string>
     <string name="notif_hint_persistent">Note: This notification stays active until it is marked as done. You can deactivate this in the settings.</string>
+    <plurals name="notif_group_summary_title">
+        <item quantity="one">%d reminder</item>
+        <item quantity="other">%d reminders</item>
+    </plurals>
 
     <string name="notif_title_today_named">It\'s %1$s\'s birthday today!</string>
     <plurals name="notif_title_today_age">

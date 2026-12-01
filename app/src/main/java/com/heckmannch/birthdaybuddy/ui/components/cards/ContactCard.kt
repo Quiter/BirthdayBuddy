@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import com.heckmannch.birthdaybuddy.domain.model.ThemeMode
 import com.heckmannch.birthdaybuddy.ui.model.BirthdayTier
 import com.heckmannch.birthdaybuddy.ui.model.ContactUiModel
 import com.heckmannch.birthdaybuddy.ui.model.SampleData
@@ -27,12 +28,11 @@ import com.heckmannch.birthdaybuddy.ui.screens.home.components.list.ContactImage
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayGoldGradient
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidGradient
-import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilverGradient
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeExtraSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
 import com.heckmannch.birthdaybuddy.ui.theme.birthdayGoldColor
-import com.heckmannch.birthdaybuddy.ui.theme.birthdayRegularTodayCardGradient
+import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.defaultCardGradient
 
 /**
@@ -148,15 +148,14 @@ fun ContactCard(
     trailing: (@Composable ContactCardScope.() -> Unit)? = null
 ) {
     val defaultGradient = defaultCardGradient()
-    val regularTodayGradient = birthdayRegularTodayCardGradient()
+    val silverGradient = birthdaySilverCardGradient()
 
-    val gradientColors = remember(contact.isToday, contact.birthdayTier, defaultGradient, regularTodayGradient) {
+    val gradientColors = remember(contact.isToday, contact.birthdayTier, defaultGradient, silverGradient) {
         if (contact.isToday) {
             when (contact.birthdayTier) {
                 BirthdayTier.MILESTONE_GOLD -> BirthdayGoldGradient
-                BirthdayTier.MILESTONE_SILVER -> BirthdaySilverGradient
+                BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> silverGradient
                 BirthdayTier.CHILD -> BirthdayKidGradient
-                BirthdayTier.REGULAR -> regularTodayGradient
             }
         } else {
             defaultGradient
@@ -238,22 +237,73 @@ fun ContactCardLoading(
     )
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Light - All Tiers", showBackground = true, backgroundColor = 0xFFFBF8FF)
 @Composable
 private fun ContactCardPreview() {
-    BirthdayBuddyTheme {
+    ContactCardTierShowcase(themeMode = ThemeMode.LIGHT)
+}
+
+@Preview(name = "Dark - All Tiers", showBackground = true, backgroundColor = 0xFF141218)
+@Composable
+private fun ContactCardDarkPreview() {
+    ContactCardTierShowcase(themeMode = ThemeMode.DARK)
+}
+
+@Preview(name = "AMOLED - All Tiers", showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun ContactCardAmoledPreview() {
+    ContactCardTierShowcase(themeMode = ThemeMode.DARK, themeAmoled = true)
+}
+
+@Composable
+private fun ContactCardTierShowcase(
+    themeMode: ThemeMode,
+    themeAmoled: Boolean = false
+) {
+    BirthdayBuddyTheme(themeMode = themeMode, themeAmoled = themeAmoled) {
         Column(
             modifier = Modifier.padding(SpacingNormal),
             verticalArrangement = Arrangement.spacedBy(SpacingNormal)
         ) {
             ContactCard(
-                contact = SampleData.contact1,
+                contact = SampleData.contact1.copy(
+                    fullName = "Max (30. Gold)",
+                    isToday = true,
+                    daysUntilNext = 0,
+                    nextAge = 30,
+                    birthdayTier = BirthdayTier.MILESTONE_GOLD
+                ),
                 onClick = {}
             )
             ContactCard(
-                contact = SampleData.contact2,
-                onClick = {},
-                selected = true
+                contact = SampleData.contact2.copy(
+                    fullName = "Erika (27. Normal Silber)",
+                    isToday = true,
+                    daysUntilNext = 0,
+                    nextAge = 27,
+                    birthdayTier = BirthdayTier.REGULAR
+                ),
+                onClick = {}
+            )
+            ContactCard(
+                contact = SampleData.contact3.copy(
+                    fullName = "Lukas (5. Kind Bunt)",
+                    isToday = true,
+                    daysUntilNext = 0,
+                    nextAge = 5,
+                    birthdayTier = BirthdayTier.CHILD
+                ),
+                onClick = {}
+            )
+            ContactCard(
+                contact = SampleData.contact1.copy(
+                    fullName = "Anna (in 5 Tagen)",
+                    isToday = false,
+                    daysUntilNext = 5,
+                    nextAge = 28,
+                    birthdayTier = BirthdayTier.REGULAR
+                ),
+                onClick = {}
             )
             ContactCardLoading()
         }

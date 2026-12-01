@@ -190,6 +190,16 @@ class ContactUiMapperTest {
     }
 
     @Test
+    fun `from - age 27 returns REGULAR`() {
+        assertThat(BirthdayTier.from(27)).isEqualTo(BirthdayTier.REGULAR)
+    }
+
+    @Test
+    fun `from - age 10 returns MILESTONE_GOLD`() {
+        assertThat(BirthdayTier.from(10)).isEqualTo(BirthdayTier.MILESTONE_GOLD)
+    }
+
+    @Test
     fun `from - age 30 returns MILESTONE_GOLD`() {
         assertThat(BirthdayTier.from(30)).isEqualTo(BirthdayTier.MILESTONE_GOLD)
     }
@@ -200,8 +210,10 @@ class ContactUiMapperTest {
     }
 
     @Test
-    fun `from - age 7 returns CHILD`() {
-        assertThat(BirthdayTier.from(7)).isEqualTo(BirthdayTier.CHILD)
+    fun `from - single-digit ages including 0 and 5 return CHILD`() {
+        for (age in 0..9) {
+            assertThat(BirthdayTier.from(age)).isEqualTo(BirthdayTier.CHILD)
+        }
     }
 
     // ────────────────────────────────────────────────────────────────

@@ -805,4 +805,123 @@ class GetPendingNotificationsUseCaseTest {
         org.mockito.kotlin.verify(notificationRepository, org.mockito.kotlin.times(1))
             .getScheduledContactLookupKeys(2024, 0)
     }
+
+    @Test
+    fun `when multiple contacts have birthdays on the same day, returns separate event for each contact`() =
+        runTest {
+            val settings = AppSettings(notificationsEnabled = true)
+            val rule = NotificationRule(daysBefore = 0, hour = 9, minute = 0)
+            val contact1 = Contact(
+                contactId = "1",
+                lookupKey = "key_first",
+                fullName = "Alice",
+                birthday = LocalDate.of(1990, 5, 15),
+            )
+            val contact2 = Contact(
+                contactId = "2",
+                lookupKey = "key_second",
+                fullName = "Bob",
+                birthday = LocalDate.of(1985, 5, 15),
+            )
+
+            whenever(settingsRepository.settings).thenReturn(flowOf(settings))
+            whenever(notificationRepository.getAllRulesImmediate()).thenReturn(listOf(rule))
+            whenever(contactRepository.getAllContactsImmediate()).thenReturn(listOf(contact1, contact2))
+
+            val result = useCase(baseTime)
+
+            assertThat(result).hasSize(2)
+            assertThat(result.map { it.contacts.single().lookupKey })
+                .containsExactly("key_first", "key_second")
+                .inOrder()
+        }
+
+    @Test
+    fun `when multiple contacts have mixed event types on same day, returns all events`() =
+        runTest {
+            val customEventKey = com.heckmannch.birthdaybuddy.domain.model.ContactLabels.customEventLabel("Taufe")
+            val settings = AppSettings(notificationsEnabled = true, otherEventsEnabled = true)
+            val rule = NotificationRule(daysBefore = 0, hour = 9, minute = 0)
+            val contacts = listOf(
+                Contact(
+                    contactId = "1",
+                    lookupKey = "key1",
+                    fullName = "Alice",
+                    birthday = LocalDate.of(1990, 5, 15),
+                    nameDay = LocalDate.of(2000, 5, 15),
+                ),
+                Contact(
+                    contactId = "2",
+                    lookupKey = "key2",
+                    fullName = "Bob",
+                    birthday = LocalDate.of(1992, 5, 15),
+                    anniversary = LocalDate.of(2018, 5, 15),
+                    customEvents = mapOf(customEventKey to LocalDate.of(2022, 5, 15)),
+                ),
+            )
+
+            whenever(settingsRepository.settings).thenReturn(flowOf(settings))
+            whenever(notificationRepository.getAllRulesImmediate()).thenReturn(listOf(rule))
+            whenever(contactRepository.getAllContactsImmediate()).thenReturn(contacts)
+
+            val result = useCase(baseTime)
+
+            assertThat(result).hasSize(5)
+            assertThat(result.count { it.eventType == EventType.BIRTHDAY }).isEqualTo(2)
+            assertThat(result.count { it.eventType == EventType.ANNIVERSARY }).isEqualTo(1)
+            assertThat(result.count { it.eventType == EventType.NAME_DAY }).isEqualTo(1)
+            assertThat(result.count { it.eventType == EventType.CUSTOM }).isEqualTo(1)
+        }
+
+    @Test
+    fun `when alarm triggers a few seconds before scheduled minute, rule is still evaluated`() =
+        runTest {
+            val settings = AppSettings(notificationsEnabled = true)
+            val rule = NotificationRule(daysBefore = 0, hour = 9, minute = 0)
+            val contact = Contact(
+                contactId = "1",
+                lookupKey = "key1",
+                fullName = "Early Alarm Contact",
+                birthday = LocalDate.of(1990, 5, 15),
+            )
+            val slightlyEarly = LocalDateTime.of(2024, 5, 15, 8, 59, 55)
+            val tooEarly = LocalDateTime.of(2024, 5, 15, 8, 59, 0)
+
+            whenever(settingsRepository.settings).thenReturn(flowOf(settings))
+            whenever(notificationRepository.getAllRulesImmediate()).thenReturn(listOf(rule))
+            whenever(contactRepository.getAllContactsImmediate()).thenReturn(listOf(contact))
+
+            assertThat(useCase(slightlyEarly)).hasSize(1)
+            assertThat(useCase(tooEarly)).isEmpty()
+        }
+
+    @Test
+    fun `when spouseLookupKey is only one-sided, returns separate anniversary events for each contact`() =
+        runTest {
+            val settings = AppSettings(notificationsEnabled = true, otherEventsEnabled = true)
+            val rule = NotificationRule(daysBefore = 0, hour = 9, minute = 0)
+            val contact1 = Contact(
+                contactId = "1",
+                lookupKey = "key1",
+                fullName = "John Doe",
+                anniversary = LocalDate.of(2015, 5, 15),
+                spouseLookupKey = "key2",
+            )
+            val contact2 = Contact(
+                contactId = "2",
+                lookupKey = "key2",
+                fullName = "Jane Doe",
+                anniversary = LocalDate.of(2015, 5, 15),
+                spouseLookupKey = null,
+            )
+
+            whenever(settingsRepository.settings).thenReturn(flowOf(settings))
+            whenever(notificationRepository.getAllRulesImmediate()).thenReturn(listOf(rule))
+            whenever(contactRepository.getAllContactsImmediate()).thenReturn(listOf(contact1, contact2))
+
+            val result = useCase(baseTime)
+
+            assertThat(result).hasSize(2)
+            assertThat(result.map { it.contacts.single().lookupKey }).containsExactly("key1", "key2")
+        }
 }

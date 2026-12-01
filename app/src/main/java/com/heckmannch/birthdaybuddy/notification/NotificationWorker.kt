@@ -21,7 +21,9 @@ import com.heckmannch.birthdaybuddy.util.Clock
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Worker to evaluate rules and post notifications for upcoming birthdays.
@@ -54,32 +56,56 @@ class NotificationWorker @AssistedInject constructor(
             // Evaluieren der fälligen Benachrichtigungen via Use Case
             val pendingEvents = getPendingNotificationsUseCase(now)
 
-            // Für jedes fällige Event erst die Benachrichtigung anzeigen und nur bei tatsächlichem Posten
-            // als verarbeitet persistieren, damit bei fehlender System-Berechtigung, einem Fehler oder
-            // Prozess-Abbruch kein Event still für das ganze Jahr verloren geht.
-            pendingEvents.forEach { event ->
-                val pendingId = notificationRepository.getNextPendingNotificationId()
-                val pending = PendingNotification(
-                    contactLookupKeys = event.dbKeys,
-                    daysBefore = event.daysBefore,
-                    year = currentYear,
-                    id = pendingId,
-                )
+            // Für jedes fällige Event isoliert erst die Benachrichtigung anzeigen und nur bei tatsächlichem
+            // Posten als verarbeitet persistieren. Durch die per-Event-Fehlerisolation blockiert ein Fehler
+            // bei einem einzelnen Event niemals die übrigen Benachrichtigungen desselben Tages.
+            val today = now.toLocalDate()
+            var nextPendingId = 1
+            var hasEventFailures = false
 
-                val posted = notificationHelper.showBirthdayNotification(
-                    contacts = event.contacts,
-                    daysBefore = event.daysBefore,
-                    pendingId = pendingId,
-                    eventType = event.eventType,
-                    customEventKey = event.customEventKey,
-                )
+            pendingEvents.forEachIndexed { index, event ->
+                if (index > 0) {
+                    // Kurze Taktung verhindert, dass Androids NotificationManager-Rate-Limit (5/Sek.)
+                    // bei vielen Ereignissen am selben Tag Benachrichtigungen stillschweigend verwirft.
+                    delay(INTER_NOTIFICATION_DELAY)
+                }
 
-                if (posted) {
-                    notificationRepository.insertPendingNotification(pending)
-                } else {
-                    Log.w(
+                try {
+                    val pendingId = maxOf(notificationRepository.getNextPendingNotificationId(), nextPendingId)
+                    nextPendingId = pendingId + 1
+
+                    val pending = PendingNotification(
+                        contactLookupKeys = event.dbKeys,
+                        daysBefore = event.daysBefore,
+                        year = currentYear,
+                        id = pendingId,
+                    )
+
+                    val posted = notificationHelper.showBirthdayNotification(
+                        contacts = event.contacts,
+                        daysBefore = event.daysBefore,
+                        pendingId = pendingId,
+                        eventType = event.eventType,
+                        customEventKey = event.customEventKey,
+                        today = today,
+                    )
+
+                    if (posted) {
+                        notificationRepository.insertPendingNotification(pending)
+                    } else {
+                        Log.w(
+                            TAG,
+                            "Skipped persisting pending notification (id=$pendingId, eventType=${event.eventType}, daysBefore=${event.daysBefore}) because notification could not be posted",
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    hasEventFailures = true
+                    Log.e(
                         TAG,
-                        "Skipped persisting pending notification (id=$pendingId, eventType=${event.eventType}, daysBefore=${event.daysBefore}) because notification could not be posted",
+                        "Failed to dispatch notification (eventType=${event.eventType}, daysBefore=${event.daysBefore})",
+                        e,
                     )
                 }
             }
@@ -90,7 +116,7 @@ class NotificationWorker @AssistedInject constructor(
             // der bei einem Prozess-Kill verloren gehen könnte.
             scheduleNextRun()
 
-            Result.success()
+            if (hasEventFailures) Result.retry() else Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -123,6 +149,8 @@ class NotificationWorker @AssistedInject constructor(
     companion object {
         private const val TAG = "NotificationWorker"
         private const val WORK_NAME = NotificationActions.WORK_NAME_NOTIFICATION_UPDATE
+        /** Pacing delay between consecutive notifications to stay safely under Android's 5/s enqueue limit. */
+        internal val INTER_NOTIFICATION_DELAY = 250.milliseconds
 
         /**
          * Reiht den Worker sofort zur Ausführung ein (wird vom [NotificationAlarmReceiver] aufgerufen).

@@ -58,7 +58,7 @@ class NotificationWorkerTest {
         every { android.util.Log.w(any(), any<String>()) } returns 0
         every { clock.nowLocalDateTime() } returns LocalDateTime.of(2026, 1, 1, 9, 0)
         coEvery {
-            notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any())
+            notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any(), any())
         } returns true
     }
 
@@ -152,6 +152,8 @@ class NotificationWorkerTest {
                 daysBefore = 1,
                 pendingId = 42,
                 eventType = EventType.BIRTHDAY,
+                customEventKey = null,
+                today = now.toLocalDate(),
             )
             notificationRepository.insertPendingNotification(
                 match { (it.id == 42) && (it.daysBefore == 1) && (it.year == currentYear) }
@@ -182,7 +184,7 @@ class NotificationWorkerTest {
         coEvery { getPendingNotificationsUseCase(now) } returns listOf(pendingEvent)
         coEvery { notificationRepository.getNextPendingNotificationId() } returns 42
         coEvery {
-            notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any())
+            notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any(), any())
         } returns false
         coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(notificationsEnabled = true)
         coEvery { notificationRepository.getAllRulesImmediate() } returns rules
@@ -209,6 +211,8 @@ class NotificationWorkerTest {
                 daysBefore = 1,
                 pendingId = 42,
                 eventType = EventType.BIRTHDAY,
+                customEventKey = null,
+                today = now.toLocalDate(),
             )
         }
         coVerify(exactly = 0) { notificationRepository.insertPendingNotification(any()) }
@@ -238,7 +242,7 @@ class NotificationWorkerTest {
         coEvery { getPendingNotificationsUseCase(any()) } returns listOf(pendingEvent)
         coEvery { notificationRepository.getNextPendingNotificationId() } returns 42
         coEvery {
-            notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any())
+            notificationHelper.showBirthdayNotification(any(), any(), any(), any(), any(), any())
         } throws RuntimeException("NotificationManager failure")
         coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(notificationsEnabled = true)
         coEvery { notificationRepository.getAllRulesImmediate() } returns rules
@@ -440,4 +444,195 @@ class NotificationWorkerTest {
 
         assertThat(result).isEqualTo(ListenableWorker.Result.retry())
     }
+
+    @Test
+    fun `doWork - multiple pending events on same day - posts all notifications with distinct ids and persists all`() =
+        runTest {
+            val currentYear = 2026
+            val now = LocalDateTime.of(currentYear, 5, 15, 9, 0)
+            every { clock.nowLocalDateTime() } returns now
+
+            val contact1 = Contact(
+                contactId = "1",
+                lookupKey = "key_1",
+                fullName = "Alice",
+                birthday = LocalDate.of(1990, 5, 15),
+            )
+            val contact2 = Contact(
+                contactId = "2",
+                lookupKey = "key_2",
+                fullName = "Bob",
+                birthday = LocalDate.of(1992, 5, 15),
+            )
+            val contact3 = Contact(
+                contactId = "3",
+                lookupKey = "key_3",
+                fullName = "Clara",
+                anniversary = LocalDate.of(2018, 5, 15),
+            )
+            val events = listOf(
+                GetPendingNotificationsUseCase.PendingNotificationEvent(
+                    contacts = listOf(contact1),
+                    eventType = EventType.BIRTHDAY,
+                    dbKeys = listOf("key_1"),
+                    daysBefore = 0,
+                ),
+                GetPendingNotificationsUseCase.PendingNotificationEvent(
+                    contacts = listOf(contact2),
+                    eventType = EventType.BIRTHDAY,
+                    dbKeys = listOf("key_2"),
+                    daysBefore = 0,
+                ),
+                GetPendingNotificationsUseCase.PendingNotificationEvent(
+                    contacts = listOf(contact3),
+                    eventType = EventType.ANNIVERSARY,
+                    dbKeys = listOf("anniversary:key_3"),
+                    daysBefore = 0,
+                ),
+            )
+            val rules = listOf(NotificationRule(daysBefore = 0, hour = 9, minute = 0))
+
+            coEvery { getPendingNotificationsUseCase(now) } returns events
+            coEvery { notificationRepository.getNextPendingNotificationId() } returnsMany listOf(1, 2, 3)
+            coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(notificationsEnabled = true)
+            coEvery { notificationRepository.getAllRulesImmediate() } returns rules
+
+            val worker = NotificationWorker(
+                context = context,
+                workerParameters = workerParameters,
+                contactRepository = contactRepository,
+                notificationRepository = notificationRepository,
+                settingsRepository = settingsRepository,
+                notificationHelper = notificationHelper,
+                cleanupOldNotificationsUseCase = cleanupOldNotificationsUseCase,
+                getPendingNotificationsUseCase = getPendingNotificationsUseCase,
+                alarmScheduler = alarmScheduler,
+                clock = clock,
+            )
+
+            val result = worker.doWork()
+
+            assertThat(result).isEqualTo(ListenableWorker.Result.success())
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(contact1),
+                    daysBefore = 0,
+                    pendingId = 1,
+                    eventType = EventType.BIRTHDAY,
+                    customEventKey = null,
+                    today = now.toLocalDate(),
+                )
+            }
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(contact2),
+                    daysBefore = 0,
+                    pendingId = 2,
+                    eventType = EventType.BIRTHDAY,
+                    customEventKey = null,
+                    today = now.toLocalDate(),
+                )
+            }
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(contact3),
+                    daysBefore = 0,
+                    pendingId = 3,
+                    eventType = EventType.ANNIVERSARY,
+                    customEventKey = null,
+                    today = now.toLocalDate(),
+                )
+            }
+            coVerify(exactly = 3) { notificationRepository.insertPendingNotification(any()) }
+        }
+
+    @Test
+    fun `doWork - when one event fails in batch - still posts remaining events with distinct ids and returns retry`() =
+        runTest {
+            val currentYear = 2026
+            val now = LocalDateTime.of(currentYear, 5, 15, 9, 0)
+            every { clock.nowLocalDateTime() } returns now
+
+            val contact1 = Contact(contactId = "1", lookupKey = "key_1", fullName = "Alice")
+            val contact2 = Contact(contactId = "2", lookupKey = "key_2", fullName = "Bob")
+            val contact3 = Contact(contactId = "3", lookupKey = "key_3", fullName = "Clara")
+            val events = listOf(
+                GetPendingNotificationsUseCase.PendingNotificationEvent(
+                    contacts = listOf(contact1),
+                    eventType = EventType.BIRTHDAY,
+                    dbKeys = listOf("key_1"),
+                    daysBefore = 0,
+                ),
+                GetPendingNotificationsUseCase.PendingNotificationEvent(
+                    contacts = listOf(contact2),
+                    eventType = EventType.BIRTHDAY,
+                    dbKeys = listOf("key_2"),
+                    daysBefore = 0,
+                ),
+                GetPendingNotificationsUseCase.PendingNotificationEvent(
+                    contacts = listOf(contact3),
+                    eventType = EventType.BIRTHDAY,
+                    dbKeys = listOf("key_3"),
+                    daysBefore = 0,
+                ),
+            )
+            val rules = listOf(NotificationRule(daysBefore = 0, hour = 9, minute = 0))
+
+            coEvery { getPendingNotificationsUseCase(now) } returns events
+            // Even if DB still returns 1 after failure, monotonic guard must assign unique IDs 1, 2, 3
+            coEvery { notificationRepository.getNextPendingNotificationId() } returns 1
+            coEvery {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(contact2),
+                    daysBefore = any(),
+                    pendingId = any(),
+                    eventType = any(),
+                    customEventKey = any(),
+                    today = any(),
+                )
+            } throws RuntimeException("Transient failure on second event")
+            coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(notificationsEnabled = true)
+            coEvery { notificationRepository.getAllRulesImmediate() } returns rules
+
+            val worker = NotificationWorker(
+                context = context,
+                workerParameters = workerParameters,
+                contactRepository = contactRepository,
+                notificationRepository = notificationRepository,
+                settingsRepository = settingsRepository,
+                notificationHelper = notificationHelper,
+                cleanupOldNotificationsUseCase = cleanupOldNotificationsUseCase,
+                getPendingNotificationsUseCase = getPendingNotificationsUseCase,
+                alarmScheduler = alarmScheduler,
+                clock = clock,
+            )
+
+            val result = worker.doWork()
+
+            assertThat(result).isEqualTo(ListenableWorker.Result.retry())
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(contact1),
+                    daysBefore = 0,
+                    pendingId = 1,
+                    eventType = EventType.BIRTHDAY,
+                    customEventKey = null,
+                    today = now.toLocalDate(),
+                )
+            }
+            coVerify(exactly = 1) {
+                notificationHelper.showBirthdayNotification(
+                    contacts = listOf(contact3),
+                    daysBefore = 0,
+                    pendingId = 3,
+                    eventType = EventType.BIRTHDAY,
+                    customEventKey = null,
+                    today = now.toLocalDate(),
+                )
+            }
+            coVerify(exactly = 1) { notificationRepository.insertPendingNotification(match { it.id == 1 }) }
+            coVerify(exactly = 0) { notificationRepository.insertPendingNotification(match { it.id == 2 }) }
+            coVerify(exactly = 1) { notificationRepository.insertPendingNotification(match { it.id == 3 }) }
+            verify(exactly = 1) { alarmScheduler.scheduleNextNotificationAlarm(rules) }
+        }
 }

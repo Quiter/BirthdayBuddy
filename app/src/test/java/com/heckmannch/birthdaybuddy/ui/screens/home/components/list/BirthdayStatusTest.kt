@@ -119,6 +119,23 @@ class BirthdayStatusTest {
     }
 
     @Test
+    fun birthdayStatus_matchesItemTextFormatting_forTodayRegularInDarkTheme() {
+        assertStatusMatchesItemFormatting(
+            themeMode = ThemeMode.DARK,
+            themeAmoled = false,
+            themeAccent = ThemeAccent.BLUE,
+            contact = SampleData.contact2.copy(
+                isToday = true,
+                nextAge = 27,
+                daysUntilNext = 0,
+                birthdayTier = BirthdayTier.REGULAR,
+            ),
+            expectedStatusTitle = "turns 27",
+            expectedStatusSubtitle = "Today!",
+        )
+    }
+
+    @Test
     fun birthdayStatus_matchesItemTextFormatting_forTodayChildInLightTheme() {
         assertStatusMatchesItemFormatting(
             themeMode = ThemeMode.LIGHT,

@@ -94,7 +94,7 @@ import com.heckmannch.birthdaybuddy.ui.theme.AlphaDetailInfoLabel
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisLow
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidBlue
-import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilver
+import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverColor
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusExtraLarge
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusLarge
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusSmall
@@ -290,9 +290,8 @@ private fun resolveContactAccentColor(contact: ContactUiModel): Color {
     if (!contact.isToday) return MaterialTheme.colorScheme.primary
     return when (contact.birthdayTier) {
         BirthdayTier.MILESTONE_GOLD -> birthdayGoldColor
-        BirthdayTier.MILESTONE_SILVER -> BirthdaySilver
+        BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> birthdaySilverColor
         BirthdayTier.CHILD -> BirthdayKidBlue
-        BirthdayTier.REGULAR -> MaterialTheme.colorScheme.primary
     }
 }
 

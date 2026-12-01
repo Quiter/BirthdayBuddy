@@ -86,10 +86,10 @@ class NotificationHelperTest {
         coEvery { notificationRepository.getPendingNotificationById(any()) } returns null
 
         every {
-            notificationTextFormatter.buildTitle(any(), any(), any(), any())
+            notificationTextFormatter.buildTitle(any(), any(), any(), any(), any())
         } returns "Test Birthday Title"
         every {
-            notificationTextFormatter.buildContentText(any(), any(), any())
+            notificationTextFormatter.buildContentText(any(), any(), any(), any())
         } returns "Test Birthday Content"
 
         helper = NotificationHelper(context, notificationRepository, settingsRepository, notificationTextFormatter)
@@ -602,5 +602,99 @@ class NotificationHelperTest {
                 assertThat(seenRequestCodes.add(code)).isTrue()
             }
         }
+    }
+
+    // =========================================================================
+    // 6. Grouping, SortKey, PendingId=0 Guard & Group Summary Tests
+    // =========================================================================
+
+    @Test
+    fun showBirthdayNotification_setsGroupKeyAndDeterministicSortKey() = runTest {
+        val contact = Contact(contactId = "1", lookupKey = "key1", fullName = "Max")
+        val notificationSlot = slot<Notification>()
+
+        helper.showBirthdayNotification(
+            contacts = listOf(contact),
+            daysBefore = 0,
+            pendingId = 7
+        )
+
+        verify(exactly = 1) { notificationManager.notify(7, capture(notificationSlot)) }
+        assertThat(notificationSlot.captured.group).isEqualTo(NotificationHelper.GROUP_KEY_BIRTHDAY_EVENTS)
+        assertThat(notificationSlot.captured.sortKey).isEqualTo("000_00000007")
+    }
+
+    @Test
+    fun showBirthdayNotification_withPendingIdZero_usesFallbackIdInsteadOfSummaryId() = runTest {
+        val contact = Contact(contactId = "1", lookupKey = "key1", fullName = "Max")
+
+        helper.showBirthdayNotification(
+            contacts = listOf(contact),
+            daysBefore = 0,
+            pendingId = 0
+        )
+
+        val expectedFallbackId = NotificationHelper.FALLBACK_NOTIFICATION_ID_BASE
+        verify(exactly = 1) { notificationManager.notify(expectedFallbackId, any()) }
+        verify(exactly = 0) { notificationManager.notify(NotificationHelper.SUMMARY_NOTIFICATION_ID, any()) }
+    }
+
+    @Test
+    fun showBirthdayNotification_twoActiveNotifications_postsGroupSummaryAndCleansUpAfterCancel() = runTest {
+        val realNotificationManager = baseContext.getSystemService(NotificationManager::class.java)
+        realNotificationManager.cancelAll()
+        val realHelper = NotificationHelper(
+            context = baseContext,
+            notificationRepository = notificationRepository,
+            settingsRepository = settingsRepository,
+            notificationTextFormatter = NotificationTextFormatter(baseContext),
+        )
+
+        val contact1 = Contact(
+            contactId = "1",
+            lookupKey = "key1",
+            fullName = "Alice",
+            birthday = LocalDate.of(1990, 5, 15),
+        )
+        val contact2 = Contact(
+            contactId = "2",
+            lookupKey = "key2",
+            fullName = "Bob",
+            birthday = LocalDate.of(1992, 5, 15),
+        )
+
+        realHelper.showBirthdayNotification(
+            contacts = listOf(contact1),
+            daysBefore = 0,
+            pendingId = 1,
+            today = LocalDate.of(2026, 5, 15),
+        )
+        // Single notification should not post a summary
+        assertThat(realNotificationManager.activeNotifications.map { it.id }).containsExactly(1)
+
+        realHelper.showBirthdayNotification(
+            contacts = listOf(contact2),
+            daysBefore = 0,
+            pendingId = 2,
+            today = LocalDate.of(2026, 5, 15),
+        )
+        // Two active notifications must post the group summary with both titles
+        val activeAfterTwo = realNotificationManager.activeNotifications.toList()
+        assertThat(activeAfterTwo.map { it.id })
+            .containsExactly(1, 2, NotificationHelper.SUMMARY_NOTIFICATION_ID)
+        val summary = activeAfterTwo.first { it.id == NotificationHelper.SUMMARY_NOTIFICATION_ID }
+        val lines = summary.notification.extras
+            .getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { it.toString() }
+            .orEmpty()
+        assertThat(lines).hasSize(2)
+        assertThat(lines.any { it.contains("Alice") }).isTrue()
+        assertThat(lines.any { it.contains("Bob") }).isTrue()
+
+        // Cancelling one notification must remove the summary so the single remaining child stands alone
+        realNotificationManager.cancel(1)
+        realHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 1)
+        assertThat(realNotificationManager.activeNotifications.map { it.id }).containsExactly(2)
+        realNotificationManager.cancelAll()
     }
 }
