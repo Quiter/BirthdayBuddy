@@ -348,6 +348,10 @@
       - Neue isolierte Unit-Tests für alle neuen Repositories: [GiftIdeaRepositoryImplTest.kt](file:///c:/Users/chris/AndroidStudioProjects/BirthdayBuddy/app/src/test/java/com/heckmannch/birthdaybuddy/data/repository/GiftIdeaRepositoryImplTest.kt), [CoupleRepositoryImplTest.kt](file:///c:/Users/chris/AndroidStudioProjects/BirthdayBuddy/app/src/test/java/com/heckmannch/birthdaybuddy/data/repository/CoupleRepositoryImplTest.kt) und [SettingsRepositoryImplTest.kt](file:///c:/Users/chris/AndroidStudioProjects/BirthdayBuddy/app/src/test/java/com/heckmannch/birthdaybuddy/data/repository/SettingsRepositoryImplTest.kt).
       - Vollständiges Refactoring von [ContactRepositoryImplTest.kt](file:///c:/Users/chris/AndroidStudioProjects/BirthdayBuddy/app/src/test/java/com/heckmannch/birthdaybuddy/data/repository/ContactRepositoryImplTest.kt) zur isolierten Prüfung der reduzierten Verantwortlichkeiten.
       - Anpassung aller betroffenen UseCase-, ViewModel- und AndroidTest-Suites (`UnlinkCoupleUseCaseTest`, `IgnoreCoupleSuggestionUseCaseTest`, `GetCoupleSuggestionUseCaseTest`, `NotificationRepositoryImplTest`, `HomeViewModelTest`, `HomeViewModelGiftIdeaTest`, `HomeViewModelSearchTest`, `SyncViewModelTest`, `ContactRepositoryCoupleLinkTest`, `ContactRepositoryGiftIdeaTest`).
+
+372. **Beseitigung der `UnnecessaryComposedModifier`-Lint-Warnungen in `ConnectedShapes.kt` (Compose & Lint):**
+    - **`ConnectedShapes.kt`:** Entfernung des unnötigen `composed { ... }`-Wrappers sowie des ungenutzten Imports `androidx.compose.ui.composed` in `Modifier.shapedClickable` und `Modifier.shapedToggleable`, da `ripple()` eine Non-Composable `IndicationNodeFactory` ist und die Modifier-Kette direkt zurückgegeben werden kann.
+    - **Verifikation:** Erfolgreiche Ausführung von `.\gradlew.bat testDebugUnitTest lintDebug` ohne `UnnecessaryComposedModifier`-Warnungen.
       - Erfolgreicher Durchlauf aller Unit-Tests (`./gradlew testDebugUnitTest`).
 
 372. **Absicherung des dynamischen Onboarding-Pagers gegen `IndexOutOfBoundsException` & Crash nach Abschluss (Bugfix & Stabilität):**

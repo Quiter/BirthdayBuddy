@@ -18,7 +18,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
@@ -176,18 +175,16 @@ fun Modifier.shapedClickable(
     role: Role? = null,
     onClickLabel: String? = null,
     onClick: () -> Unit,
-): Modifier = composed {
-    this
-        .clip(shape)
-        .clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            enabled = enabled,
-            onClickLabel = onClickLabel,
-            role = role,
-            onClick = onClick,
-        )
-}
+): Modifier = this
+    .clip(shape)
+    .clickable(
+        interactionSource = interactionSource,
+        indication = ripple(),
+        enabled = enabled,
+        onClickLabel = onClickLabel,
+        role = role,
+        onClick = onClick,
+    )
 
 /**
  * Clips the modifier to [shape] and applies a Material 3 ripple toggleable handler.
@@ -199,15 +196,13 @@ fun Modifier.shapedToggleable(
     enabled: Boolean = true,
     role: Role? = Role.Switch,
     onValueChange: (Boolean) -> Unit,
-): Modifier = composed {
-    this
-        .clip(shape)
-        .toggleable(
-            value = value,
-            interactionSource = interactionSource,
-            indication = ripple(),
-            enabled = enabled,
-            role = role,
-            onValueChange = onValueChange,
-        )
-}
+): Modifier = this
+    .clip(shape)
+    .toggleable(
+        value = value,
+        interactionSource = interactionSource,
+        indication = ripple(),
+        enabled = enabled,
+        role = role,
+        onValueChange = onValueChange,
+    )
