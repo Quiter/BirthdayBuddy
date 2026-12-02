@@ -339,15 +339,28 @@
     </plurals>
 
     <!-- Benachrichtigungen Hochzeitstage -->
-    <string name="notif_title_today_anniversary_age">Heute ist der %2$d. Hochzeitstag von %1$s!</string>
+    <plurals name="notif_title_today_anniversary_age">
+        <item quantity="one">Heute ist der %2$d. Hochzeitstag von %1$s!</item>
+        <item quantity="other">Heute ist der %2$d. Hochzeitstag von %1$s!</item>
+    </plurals>
     <string name="notif_title_today_anniversary">%1$s hat heute Hochzeitstag!</string>
     <string name="notif_title_today_anniversary_couple">%1$s haben heute Hochzeitstag!</string>
-    <string name="notif_title_tomorrow_anniversary_age">Morgen ist der %2$d. Hochzeitstag von %1$s!</string>
+    <plurals name="notif_title_tomorrow_anniversary_age">
+        <item quantity="one">Morgen ist der %2$d. Hochzeitstag von %1$s!</item>
+        <item quantity="other">Morgen ist der %2$d. Hochzeitstag von %1$s!</item>
+    </plurals>
     <string name="notif_title_tomorrow_anniversary">%1$s hat morgen Hochzeitstag!</string>
     <string name="notif_title_tomorrow_anniversary_couple">%1$s haben morgen Hochzeitstag!</string>
-    <string name="notif_title_week_anniversary_age">In einer Woche ist der %2$d. Hochzeitstag von %1$s!</string>
+    <plurals name="notif_title_week_anniversary_age">
+        <item quantity="one">In einer Woche ist der %2$d. Hochzeitstag von %1$s!</item>
+        <item quantity="other">In einer Woche ist der %2$d. Hochzeitstag von %1$s!</item>
+    </plurals>
     <string name="notif_title_week_anniversary">In einer Woche hat %1$s Hochzeitstag!</string>
     <string name="notif_title_week_anniversary_couple">In einer Woche haben %1$s Hochzeitstag!</string>
+    <plurals name="notif_title_days_anniversary_first_age">
+        <item quantity="one">In einem Tag ist der %3$d. Hochzeitstag von %2$s!</item>
+        <item quantity="other">In %1$d Tagen ist der %3$d. Hochzeitstag von %2$s!</item>
+    </plurals>
     <plurals name="notif_title_days_anniversary_age">
         <item quantity="one">In einem Tag ist der %3$d. Hochzeitstag von %2$s!</item>
         <item quantity="other">In %1$d Tagen ist der %3$d. Hochzeitstag von %2$s!</item>
@@ -511,6 +524,19 @@
     <string name="settings_storage_cache_cleared">Cache geleert</string>
     <string name="settings_about_help_info_desc">Version, Datenschutzerklärung und Lizenzen</string>
     <string name="opensource_licenses">Open-Source-Lizenzen</string>
+    <string name="license_desc_compose">Modernes Toolkit zur Erstellung nativer Android-Benutzeroberflächen.</string>
+    <string name="license_desc_material3">Material Design 3 Komponenten und Theming für Compose.</string>
+    <string name="license_desc_navigation3">Typsichere Navigationsbibliothek für Jetpack Compose.</string>
+    <string name="license_desc_glance">Compose-basiertes Framework für Android-App-Widgets.</string>
+    <string name="license_desc_workmanager">Zuverlässige Planung und Ausführung von Hintergrundaufgaben unter Android.</string>
+    <string name="license_desc_splashscreen">Kompatibilitätsbibliothek für den System-Startbildschirm ab Android 12.</string>
+    <string name="license_desc_appfunctions">Stellt App-Funktionen für lokale KI-Assistenten und System-Kurzbefehle bereit.</string>
+    <string name="license_desc_hilt">Dependency-Injection-Bibliothek für Android.</string>
+    <string name="license_desc_room">SQLite-Objekt-Mapping-Bibliothek für lokale Datenbanken.</string>
+    <string name="license_desc_kotlinx">Asynchrone Programmierung und JSON-Serialisierung.</string>
+    <string name="license_desc_coil">Bildlade-Bibliothek für Android und Compose Multiplatform (Coil 3).</string>
+    <string name="license_desc_haze">Glasmorphismus- und progressive Weichzeichner-Effekte für Compose.</string>
+    <string name="license_desc_materialkolor">Dynamische Material-You-Farbschemagenerierung im HCT-Farbraum.</string>
     <string name="storage_management_title">Speicher &amp; Cache</string>
     <string name="storage_management_desc">Datenbankgröße und App-Cache verwalten</string>
     <string name="storage_overview_title">Speicherübersicht</string>

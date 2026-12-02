@@ -339,15 +339,28 @@
     </plurals>
 
     <!-- Anniversary Notifications -->
-    <string name="notif_title_today_anniversary_age">%1$s\'s wedding anniversary (%2$d years) is today!</string>
+    <plurals name="notif_title_today_anniversary_age">
+        <item quantity="one">%1$s\'s wedding anniversary (%2$d year) is today!</item>
+        <item quantity="other">%1$s\'s wedding anniversary (%2$d years) is today!</item>
+    </plurals>
     <string name="notif_title_today_anniversary">Today is %1$s\'s wedding anniversary!</string>
     <string name="notif_title_today_anniversary_couple">Today is %1$s\'s wedding anniversary!</string>
-    <string name="notif_title_tomorrow_anniversary_age">%1$s\'s wedding anniversary (%2$d years) is tomorrow!</string>
+    <plurals name="notif_title_tomorrow_anniversary_age">
+        <item quantity="one">%1$s\'s wedding anniversary (%2$d year) is tomorrow!</item>
+        <item quantity="other">%1$s\'s wedding anniversary (%2$d years) is tomorrow!</item>
+    </plurals>
     <string name="notif_title_tomorrow_anniversary">Tomorrow is %1$s\'s wedding anniversary!</string>
     <string name="notif_title_tomorrow_anniversary_couple">Tomorrow is %1$s\'s wedding anniversary!</string>
-    <string name="notif_title_week_anniversary_age">%1$s\'s wedding anniversary (%2$d years) is in one week!</string>
+    <plurals name="notif_title_week_anniversary_age">
+        <item quantity="one">%1$s\'s wedding anniversary (%2$d year) is in one week!</item>
+        <item quantity="other">%1$s\'s wedding anniversary (%2$d years) is in one week!</item>
+    </plurals>
     <string name="notif_title_week_anniversary">In one week is %1$s\'s wedding anniversary!</string>
     <string name="notif_title_week_anniversary_couple">In one week is %1$s\'s wedding anniversary!</string>
+    <plurals name="notif_title_days_anniversary_first_age">
+        <item quantity="one">%2$s\'s wedding anniversary (%3$d year) is in one day!</item>
+        <item quantity="other">%2$s\'s wedding anniversary (%3$d year) is in %1$d days!</item>
+    </plurals>
     <plurals name="notif_title_days_anniversary_age">
         <item quantity="one">%2$s\'s wedding anniversary (%3$d years) is in one day!</item>
         <item quantity="other">%2$s\'s wedding anniversary (%3$d years) is in %1$d days!</item>
@@ -511,6 +524,19 @@
     <string name="settings_storage_cache_cleared">Cache cleared</string>
     <string name="settings_about_help_info_desc">Version, privacy policy and licenses</string>
     <string name="opensource_licenses">Open Source Licenses</string>
+    <string name="license_desc_compose">Modern toolkit for building native Android UI.</string>
+    <string name="license_desc_material3">Material Design 3 components and theming for Compose.</string>
+    <string name="license_desc_navigation3">Type-safe navigation library for Jetpack Compose.</string>
+    <string name="license_desc_glance">Compose-style framework for Android app widgets.</string>
+    <string name="license_desc_workmanager">Asynchronous and reliable background task scheduling for Android.</string>
+    <string name="license_desc_splashscreen">Compatibility library for the Android 12+ system splash screen.</string>
+    <string name="license_desc_appfunctions">Exposes app capabilities to on-device AI assistants and system shortcuts.</string>
+    <string name="license_desc_hilt">Dependency injection library for Android.</string>
+    <string name="license_desc_room">SQLite object mapping library.</string>
+    <string name="license_desc_kotlinx">Asynchronous programming and JSON serialization.</string>
+    <string name="license_desc_coil">Image loading library for Android and Compose Multiplatform (Coil 3).</string>
+    <string name="license_desc_haze">Glassmorphism and progressive blur effects for Compose.</string>
+    <string name="license_desc_materialkolor">Dynamic Material You HCT color scheme generation.</string>
     <string name="storage_management_title">Storage &amp; Cache</string>
     <string name="storage_management_desc">Manage database size and app cache</string>
     <string name="storage_overview_title">Storage Overview</string>
