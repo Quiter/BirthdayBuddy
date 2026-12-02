@@ -35,13 +35,12 @@ class ContactUiMapper @Inject constructor() {
     @Volatile
     private var cachedFormatters: LocaleFormatters? = null
 
-    private fun getFormatters(): LocaleFormatters {
-        val currentLocale = Locale.getDefault()
+    private fun getFormatters(locale: Locale): LocaleFormatters {
         val cached = cachedFormatters
-        if (cached != null && cached.locale == currentLocale) {
+        if (cached != null && cached.locale == locale) {
             return cached
         }
-        return createFormatters(currentLocale).also { cachedFormatters = it }
+        return createFormatters(locale).also { cachedFormatters = it }
     }
 
     private fun createFormatters(locale: Locale): LocaleFormatters = LocaleFormatters(
@@ -64,15 +63,26 @@ class ContactUiMapper @Inject constructor() {
         monthFormatter = DateTimeFormatter.ofPattern("MMMM", locale),
     )
 
-    fun toUiModel(contact: Contact, today: LocalDate): ContactUiModel {
-        return toUiModelForEvent(contact, today, EventType.BIRTHDAY)
+    /**
+     * Maps a domain [Contact] to a birthday [ContactUiModel] formatted for [locale].
+     */
+    fun toUiModel(
+        contact: Contact,
+        today: LocalDate,
+        locale: Locale = Locale.getDefault(),
+    ): ContactUiModel {
+        return toUiModelForEvent(contact, today, EventType.BIRTHDAY, locale = locale)
     }
 
+    /**
+     * Maps a domain [Contact] to a [ContactUiModel] for the specified [eventType] formatted for [locale].
+     */
     fun toUiModelForEvent(
         contact: Contact,
         today: LocalDate,
         eventType: EventType,
         customEventKey: String? = null,
+        locale: Locale = Locale.getDefault(),
     ): ContactUiModel {
         val eventDate = when (eventType) {
             EventType.ANNIVERSARY -> contact.anniversary
@@ -93,6 +103,7 @@ class ContactUiMapper @Inject constructor() {
             id = contact.lookupKey,
             eventType = eventType,
             eventKey = resolvedEventKey,
+            locale = locale,
         )
     }
 
@@ -103,8 +114,9 @@ class ContactUiMapper @Inject constructor() {
         id: String,
         eventType: EventType = EventType.BIRTHDAY,
         eventKey: String? = null,
+        locale: Locale = Locale.getDefault(),
     ): ContactUiModel {
-        val formatters = getFormatters()
+        val formatters = getFormatters(locale)
         val hasYear = eventDate?.hasYear ?: false
         val daysLeft = eventDate?.safeDaysUntilNext(today)
         val nextAgeValue = eventDate?.safeNextAge(today)
@@ -140,7 +152,8 @@ class ContactUiMapper @Inject constructor() {
 
     /**
      * Maps a filtered list of domain [Contact] models to their corresponding [ContactUiModel]s,
-     * applying couple pairing/merging for anniversaries and resolving standard or custom event types.
+     * applying couple pairing/merging for anniversaries, resolving standard or custom event types,
+     * and formatting date and month strings according to [locale].
      *
      * When labels are disabled, or when [showOtherEventsInHomeList] is enabled while viewing the
      * unfiltered home list or a regular user label, all enabled non-birthday events are expanded
@@ -154,6 +167,7 @@ class ContactUiMapper @Inject constructor() {
         otherEventsEnabled: Boolean,
         disabledOtherEventLabels: Set<String> = emptySet(),
         showOtherEventsInHomeList: Boolean = false,
+        locale: Locale = Locale.getDefault(),
     ): List<ContactUiModel> {
         val isSpecificEventOrNoBirthdayFilter =
             selectedLabel == ContactLabels.LABEL_NO_BIRTHDAY ||
@@ -176,7 +190,7 @@ class ContactUiMapper @Inject constructor() {
             val birthdays = contacts.asSequence()
                 .filter { it.birthday != null }
                 .map {
-                    toUiModelForEvent(it, today, EventType.BIRTHDAY).let { model ->
+                    toUiModelForEvent(it, today, EventType.BIRTHDAY, locale = locale).let { model ->
                         if (preserveLabels) model else model.copy(labels = emptyList())
                     }
                 }
@@ -193,6 +207,7 @@ class ContactUiMapper @Inject constructor() {
                             id = "${it.lookupKey}_${ContactLabels.LABEL_NAME_DAY}",
                             eventType = EventType.NAME_DAY,
                             eventKey = ContactLabels.LABEL_NAME_DAY,
+                            locale = locale,
                         ).let { model ->
                             if (preserveLabels) model else model.copy(labels = emptyList())
                         }
@@ -206,6 +221,7 @@ class ContactUiMapper @Inject constructor() {
                     today = today,
                     mergeLabels = preserveLabels,
                     uniqueIdSuffix = true,
+                    locale = locale,
                 )
             } else emptyList()
 
@@ -222,6 +238,7 @@ class ContactUiMapper @Inject constructor() {
                                     id = "${contact.lookupKey}_$key",
                                     eventType = EventType.CUSTOM,
                                     eventKey = key,
+                                    locale = locale,
                                 ).let { model ->
                                     if (preserveLabels) model else model.copy(labels = emptyList())
                                 }
@@ -240,7 +257,7 @@ class ContactUiMapper @Inject constructor() {
                     contact.birthday == null && hasNoAnniversary && hasNoNameDay && hasNoCustomEvents
                 }
                 .map {
-                    toUiModelForEvent(it, today, EventType.BIRTHDAY).let { model ->
+                    toUiModelForEvent(it, today, EventType.BIRTHDAY, locale = locale).let { model ->
                         if (preserveLabels) model else model.copy(labels = emptyList())
                     }
                 }
@@ -251,11 +268,17 @@ class ContactUiMapper @Inject constructor() {
             // "Labels enabled" path without merged other events (or with a specific event/no-birthday filter).
             when {
                 selectedLabel == ContactLabels.LABEL_ANNIVERSARY -> {
-                    buildAnniversaryList(contacts, today, mergeLabels = true, uniqueIdSuffix = false)
+                    buildAnniversaryList(
+                        contacts = contacts,
+                        today = today,
+                        mergeLabels = true,
+                        uniqueIdSuffix = false,
+                        locale = locale,
+                    )
                 }
 
                 selectedLabel == ContactLabels.LABEL_NAME_DAY -> {
-                    contacts.map { toUiModelForEvent(it, today, EventType.NAME_DAY) }
+                    contacts.map { toUiModelForEvent(it, today, EventType.NAME_DAY, locale = locale) }
                 }
 
                 selectedLabel != null && ContactLabels.isDynamicCustomEventKey(selectedLabel) -> {
@@ -265,12 +288,13 @@ class ContactUiMapper @Inject constructor() {
                             today = today,
                             eventType = EventType.CUSTOM,
                             customEventKey = selectedLabel,
+                            locale = locale,
                         )
                     }
                 }
 
                 else -> {
-                    contacts.map { toUiModelForEvent(it, today, EventType.BIRTHDAY) }
+                    contacts.map { toUiModelForEvent(it, today, EventType.BIRTHDAY, locale = locale) }
                 }
             }
         }
@@ -286,6 +310,7 @@ class ContactUiMapper @Inject constructor() {
         today: LocalDate,
         mergeLabels: Boolean,
         uniqueIdSuffix: Boolean,
+        locale: Locale = Locale.getDefault(),
     ): List<ContactUiModel> {
         val processedKeys = mutableSetOf<String>()
         val list = mutableListOf<ContactUiModel>()
@@ -302,8 +327,8 @@ class ContactUiMapper @Inject constructor() {
                 processedKeys.add(contact.lookupKey)
                 processedKeys.add(spouse.lookupKey)
 
-                val uiModelA = toUiModelForEvent(contact, today, EventType.ANNIVERSARY)
-                val uiModelB = toUiModelForEvent(spouse, today, EventType.ANNIVERSARY)
+                val uiModelA = toUiModelForEvent(contact, today, EventType.ANNIVERSARY, locale = locale)
+                val uiModelB = toUiModelForEvent(spouse, today, EventType.ANNIVERSARY, locale = locale)
 
                 val mergedId = if (uniqueIdSuffix) {
                     "${contact.lookupKey}_${spouse.lookupKey}_${ContactLabels.LABEL_ANNIVERSARY}"
@@ -344,7 +369,7 @@ class ContactUiMapper @Inject constructor() {
                 list.add(mergedModel)
             } else {
                 processedKeys.add(contact.lookupKey)
-                val single = toUiModelForEvent(contact, today, EventType.ANNIVERSARY).let { model ->
+                val single = toUiModelForEvent(contact, today, EventType.ANNIVERSARY, locale = locale).let { model ->
                     if (uniqueIdSuffix) {
                         model.copy(id = "${contact.lookupKey}_${ContactLabels.LABEL_ANNIVERSARY}")
                     } else {

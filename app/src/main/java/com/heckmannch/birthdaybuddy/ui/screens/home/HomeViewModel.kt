@@ -237,14 +237,16 @@ class HomeViewModel @Inject constructor(
 
     /**
      * Reactive presentation stream transforming domain contacts into UI-ready [ContactUiModel]s,
-     * computing remaining days, age calculations, relationship states, and visual formatting.
+     * computing remaining days, age calculations, relationship states, and locale-aware date/month
+     * formatting via [TimeRepository.currentLocale].
      */
     private val uiContacts: Flow<List<ContactUiModel>> = combine(
         filteredContacts,
         timeRepository.currentDate,
+        timeRepository.currentLocale,
         _userUiState.map { it.selectedLabel }.distinctUntilChanged(),
         labelSettingsState,
-    ) { contacts, today, selectedLabel, settings ->
+    ) { contacts, today, locale, selectedLabel, settings ->
         contactUiMapper.mapToUiModels(
             contacts = contacts,
             today = today,
@@ -253,6 +255,7 @@ class HomeViewModel @Inject constructor(
             otherEventsEnabled = settings.otherEventsEnabled,
             disabledOtherEventLabels = settings.disabledOtherEventLabels + settings.ignoredLabels,
             showOtherEventsInHomeList = settings.showOtherEventsInHomeList,
+            locale = locale,
         )
     }.flowOn(defaultDispatcher)
 

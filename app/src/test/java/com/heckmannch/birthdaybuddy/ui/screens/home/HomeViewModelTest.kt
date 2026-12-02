@@ -21,8 +21,11 @@ import com.heckmannch.birthdaybuddy.domain.usecase.UnlinkCoupleUseCase
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
 import com.heckmannch.birthdaybuddy.ui.mapper.ContactUiMapper
 import com.heckmannch.birthdaybuddy.ui.mapper.CoupleSuggestionUiMapper
+import com.heckmannch.birthdaybuddy.ui.model.HomeUiState
 import com.heckmannch.birthdaybuddy.util.Clock
 import com.heckmannch.birthdaybuddy.util.hasYear
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -43,6 +47,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDate
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -85,6 +90,7 @@ class HomeViewModelTest {
     @Before
     fun setup() {
         whenever(timeRepository.currentDate).doReturn(MutableStateFlow(today))
+        whenever(timeRepository.currentLocale).doReturn(MutableStateFlow(Locale.getDefault()))
         whenever(contactRepository.labelConfigs).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.allContacts).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.otherEventsEnabled).doReturn(MutableStateFlow(false))
@@ -98,7 +104,11 @@ class HomeViewModelTest {
         whenever(permissionChecker.hasContactsPermission()).doReturn(true)
     }
 
-    private fun createViewModel(): HomeViewModel {
+    private fun createViewModel(
+        getContactsUseCase: GetContactsUseCase = this.getContactsUseCase,
+        getAvailableLabelsUseCase: GetAvailableLabelsUseCase = this.getAvailableLabelsUseCase,
+        defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    ): HomeViewModel {
         return HomeViewModel(
             contactRepository = contactRepository,
             giftIdeaRepository = giftIdeaRepository,
@@ -114,6 +124,7 @@ class HomeViewModelTest {
             timeRepository = timeRepository,
             permissionChecker = permissionChecker,
             clock = clock,
+            defaultDispatcher = defaultDispatcher,
         )
     }
 
@@ -868,6 +879,65 @@ class HomeViewModelTest {
 
         verify(contactRepository).updateContactBirthday("c1", birthday)
         assertThat(events.filterIsInstance<HomeUiEvent.ShowBirthdaySaveError>()).hasSize(1)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun currentLocaleChange_reformatsContactDateAndMonthStrings() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val localeFlow = MutableStateFlow(Locale.GERMAN)
+        whenever(timeRepository.currentLocale).doReturn(localeFlow)
+
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Max Mustermann",
+                birthday = LocalDate.of(1990, 5, 20),
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Erika Muster",
+                birthday = LocalDate.of(NO_YEAR_MARKER, 12, 3),
+            ),
+        )
+        whenever(contactRepository.allContacts).doReturn(MutableStateFlow(contacts))
+
+        viewModel = createViewModel(
+            getContactsUseCase = GetContactsUseCase(testDispatcher),
+            getAvailableLabelsUseCase = GetAvailableLabelsUseCase(testDispatcher),
+            defaultDispatcher = testDispatcher,
+        )
+
+        val collectedStates = mutableListOf<HomeUiState>()
+        val collectJob = launch(testDispatcher) {
+            viewModel.uiState.collect { collectedStates.add(it) }
+        }
+        advanceUntilIdle()
+
+        val germanContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(germanContacts).hasSize(2)
+        val maxDe = germanContacts.first { it.lookupKey == "k1" }
+        val erikaDe = germanContacts.first { it.lookupKey == "k2" }
+        assertThat(maxDe.monthName).isEqualTo("Mai")
+        assertThat(maxDe.dateText).contains("Mai")
+        assertThat(erikaDe.monthName).isEqualTo("Dezember")
+        assertThat(erikaDe.dateText).isEqualTo("3. Dezember")
+
+        // Dynamically switch app locale while HomeViewModel survives the configuration change
+        localeFlow.value = Locale.ENGLISH
+        advanceUntilIdle()
+
+        val englishContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(englishContacts).hasSize(2)
+        val maxEn = englishContacts.first { it.lookupKey == "k1" }
+        val erikaEn = englishContacts.first { it.lookupKey == "k2" }
+        assertThat(maxEn.monthName).isEqualTo("May")
+        assertThat(maxEn.dateText).contains("May")
+        assertThat(erikaEn.monthName).isEqualTo("December")
+        assertThat(erikaEn.dateText).isEqualTo("3 December")
+
         collectJob.cancel()
     }
 }

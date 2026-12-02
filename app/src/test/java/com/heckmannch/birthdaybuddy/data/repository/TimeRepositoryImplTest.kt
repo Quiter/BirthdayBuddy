@@ -1,9 +1,12 @@
 package com.heckmannch.birthdaybuddy.data.repository
 
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
+import android.os.LocaleList
 import androidx.core.content.ContextCompat
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
@@ -18,6 +21,7 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -29,6 +33,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimeRepositoryImplTest {
@@ -329,5 +334,309 @@ class TimeRepositoryImplTest {
 
         val nextDate = repository.currentDate.first()
         assertThat(nextDate).isEqualTo(LocalDate.of(2026, 6, 16))
+    }
+
+    @Test
+    fun currentDate_timezoneChangeEastBeforeMidnight_recalculatesTimerAndEmitsAtNewMidnight() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val receiverSlot = slot<BroadcastReceiver>()
+        // Start at 2026-06-15 14:00 in Europe/Berlin (UTC+2) -> 10h until Berlin midnight.
+        val initialZone = ZoneId.of("Europe/Berlin")
+        val start = ZonedDateTime.of(2026, 6, 15, 14, 0, 0, 0, initialZone)
+        val clock = FakeClock(
+            baseTimeMillis = start.toInstant().toEpochMilli(),
+            zone = initialZone,
+            elapsedMillis = { testScheduler.currentTime },
+        )
+
+        every {
+            ContextCompat.registerReceiver(
+                context,
+                capture(receiverSlot),
+                any(),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } returns null
+
+        val repository = TimeRepositoryImpl(context, clock, backgroundScope)
+        val collectedDates = mutableListOf<LocalDate>()
+        val job = launch(testDispatcher) {
+            repository.currentDate.collect { collectedDates.add(it) }
+        }
+        runCurrent()
+
+        assertThat(collectedDates).containsExactly(LocalDate.of(2026, 6, 15))
+
+        // Advance 1 hour -> 15:00 Berlin (13:00 UTC). Then move east to Asia/Tokyo (UTC+9):
+        // local time is now 2026-06-15 22:00 -> only 2h (7_200_000 ms) + 1s buffer until midnight.
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        clock.zone = ZoneId.of("Asia/Tokyo")
+        receiverSlot.captured.onReceive(context, Intent(Intent.ACTION_TIMEZONE_CHANGED))
+        runCurrent()
+
+        assertThat(collectedDates).containsExactly(LocalDate.of(2026, 6, 15))
+
+        // 1 ms before Tokyo midnight + buffer -> still June 15
+        advanceTimeBy(7_200_999L)
+        runCurrent()
+        assertThat(collectedDates).containsExactly(LocalDate.of(2026, 6, 15))
+
+        // At exact Tokyo midnight + buffer -> emits June 16 (old 10h Berlin delay was cancelled)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertThat(collectedDates).containsExactly(
+            LocalDate.of(2026, 6, 15),
+            LocalDate.of(2026, 6, 16),
+        ).inOrder()
+
+        job.cancel()
+    }
+
+    @Test
+    fun currentDate_timezoneChangeWestBeforeMidnight_delaysEmissionUntilNewMidnight() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val receiverSlot = slot<BroadcastReceiver>()
+        // Start at 2026-06-15 23:00 in Europe/Berlin (UTC+2) -> 1h until Berlin midnight.
+        val initialZone = ZoneId.of("Europe/Berlin")
+        val start = ZonedDateTime.of(2026, 6, 15, 23, 0, 0, 0, initialZone)
+        val clock = FakeClock(
+            baseTimeMillis = start.toInstant().toEpochMilli(),
+            zone = initialZone,
+            elapsedMillis = { testScheduler.currentTime },
+        )
+
+        every {
+            ContextCompat.registerReceiver(
+                context,
+                capture(receiverSlot),
+                any(),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } returns null
+
+        val repository = TimeRepositoryImpl(context, clock, backgroundScope)
+        val collectedDates = mutableListOf<LocalDate>()
+        val job = launch(testDispatcher) {
+            repository.currentDate.collect { collectedDates.add(it) }
+        }
+        runCurrent()
+
+        assertThat(collectedDates).containsExactly(LocalDate.of(2026, 6, 15))
+
+        // Move west to America/New_York (UTC-4): local time is 2026-06-15 17:00 -> 7h until midnight.
+        clock.zone = ZoneId.of("America/New_York")
+        receiverSlot.captured.onReceive(context, Intent(Intent.ACTION_TIMEZONE_CHANGED))
+        runCurrent()
+
+        // Passing old Berlin midnight (+1h + 1s) must NOT emit June 16
+        advanceTimeBy(3_601_000L)
+        runCurrent()
+        assertThat(collectedDates).containsExactly(LocalDate.of(2026, 6, 15))
+
+        // Advancing the remaining 6h reaches New York midnight + 1s buffer
+        advanceTimeBy(21_600_000L)
+        runCurrent()
+        assertThat(collectedDates).containsExactly(
+            LocalDate.of(2026, 6, 15),
+            LocalDate.of(2026, 6, 16),
+        ).inOrder()
+
+        job.cancel()
+    }
+
+    @Test
+    fun currentDate_manualTimeChangeForwardBeforeMidnight_recalculatesTimerAndEmitsAtNewMidnight() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val receiverSlot = slot<BroadcastReceiver>()
+        val zone = ZoneId.of("Europe/Berlin")
+        // Start at 2026-06-15 10:00 -> 14h until midnight.
+        val start = ZonedDateTime.of(2026, 6, 15, 10, 0, 0, 0, zone)
+        val clock = FakeClock(
+            baseTimeMillis = start.toInstant().toEpochMilli(),
+            zone = zone,
+            elapsedMillis = { testScheduler.currentTime },
+        )
+
+        every {
+            ContextCompat.registerReceiver(
+                context,
+                capture(receiverSlot),
+                any(),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } returns null
+
+        val repository = TimeRepositoryImpl(context, clock, backgroundScope)
+        val collectedDates = mutableListOf<LocalDate>()
+        val job = launch(testDispatcher) {
+            repository.currentDate.collect { collectedDates.add(it) }
+        }
+        runCurrent()
+
+        assertThat(collectedDates).containsExactly(LocalDate.of(2026, 6, 15))
+
+        // User advances device clock manually to 23:55 (5 minutes = 300_000 ms until midnight)
+        clock.baseTimeMillis = ZonedDateTime.of(2026, 6, 15, 23, 55, 0, 0, zone)
+            .toInstant()
+            .toEpochMilli() - testScheduler.currentTime
+        receiverSlot.captured.onReceive(context, Intent(Intent.ACTION_TIME_CHANGED))
+        runCurrent()
+
+        advanceTimeBy(300_999L)
+        runCurrent()
+        assertThat(collectedDates).containsExactly(LocalDate.of(2026, 6, 15))
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertThat(collectedDates).containsExactly(
+            LocalDate.of(2026, 6, 15),
+            LocalDate.of(2026, 6, 16),
+        ).inOrder()
+
+        job.cancel()
+    }
+
+    @Test
+    fun currentLocale_emitsInitialLocaleAndUnregistersCallbacksAfterStopTimeout() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val callbacksSlot = slot<ComponentCallbacks>()
+        val receiverSlot = slot<BroadcastReceiver>()
+        val clock = FakeClock(0L)
+
+        every { context.registerComponentCallbacks(capture(callbacksSlot)) } returns Unit
+        every {
+            ContextCompat.registerReceiver(
+                context,
+                capture(receiverSlot),
+                any(),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } returns null
+
+        val repository = TimeRepositoryImpl(context, clock, backgroundScope)
+        val collectedLocales = mutableListOf<Locale>()
+        val job = launch(testDispatcher) {
+            repository.currentLocale.collect { collectedLocales.add(it) }
+        }
+        runCurrent()
+
+        assertThat(collectedLocales).containsExactly(Locale.getDefault())
+        verify(exactly = 1) { context.registerComponentCallbacks(callbacksSlot.captured) }
+        verify(exactly = 1) {
+            ContextCompat.registerReceiver(
+                context,
+                receiverSlot.captured,
+                any(),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
+
+        job.cancel()
+        advanceTimeBy(4_999L)
+        runCurrent()
+        verify(exactly = 0) { context.unregisterComponentCallbacks(any()) }
+        verify(exactly = 0) { context.unregisterReceiver(any()) }
+
+        advanceTimeBy(1L)
+        runCurrent()
+        verify(exactly = 1) { context.unregisterComponentCallbacks(callbacksSlot.captured) }
+        verify(exactly = 1) { context.unregisterReceiver(receiverSlot.captured) }
+    }
+
+    @Test
+    fun currentLocale_onConfigurationChanged_emitsNewLocaleAndDeduplicatesUnchanged() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val callbacksSlot = slot<ComponentCallbacks>()
+        val clock = FakeClock(0L)
+        val originalDefault = Locale.getDefault()
+
+        every { context.registerComponentCallbacks(capture(callbacksSlot)) } returns Unit
+        every {
+            ContextCompat.registerReceiver(context, any(), any(), ContextCompat.RECEIVER_EXPORTED)
+        } returns null
+
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val repository = TimeRepositoryImpl(context, clock, backgroundScope)
+            val collectedLocales = mutableListOf<Locale>()
+            val job = launch(testDispatcher) {
+                repository.currentLocale.collect { collectedLocales.add(it) }
+            }
+            runCurrent()
+
+            assertThat(collectedLocales).containsExactly(Locale.GERMAN)
+
+            // Unrelated configuration change keeping German must be deduplicated
+            val sameConfig = mockk<Configuration>()
+            val germanList = mockk<LocaleList>()
+            every { sameConfig.locales } returns germanList
+            every { germanList.isEmpty } returns false
+            every { germanList[0] } returns Locale.GERMAN
+            callbacksSlot.captured.onConfigurationChanged(sameConfig)
+            runCurrent()
+
+            assertThat(collectedLocales).containsExactly(Locale.GERMAN)
+
+            // Per-app language switch to English emits Locale.ENGLISH
+            val englishConfig = mockk<Configuration>()
+            val englishList = mockk<LocaleList>()
+            every { englishConfig.locales } returns englishList
+            every { englishList.isEmpty } returns false
+            every { englishList[0] } returns Locale.ENGLISH
+            callbacksSlot.captured.onConfigurationChanged(englishConfig)
+            runCurrent()
+
+            assertThat(collectedLocales).containsExactly(
+                Locale.GERMAN,
+                Locale.ENGLISH,
+            ).inOrder()
+
+            job.cancel()
+        } finally {
+            Locale.setDefault(originalDefault)
+        }
+    }
+
+    @Test
+    fun currentLocale_onActionLocaleChangedBroadcast_emitsUpdatedDefaultLocale() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val receiverSlot = slot<BroadcastReceiver>()
+        val clock = FakeClock(0L)
+        val originalDefault = Locale.getDefault()
+
+        every {
+            ContextCompat.registerReceiver(
+                context,
+                capture(receiverSlot),
+                any(),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } returns null
+
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val repository = TimeRepositoryImpl(context, clock, backgroundScope)
+            val collectedLocales = mutableListOf<Locale>()
+            val job = launch(testDispatcher) {
+                repository.currentLocale.collect { collectedLocales.add(it) }
+            }
+            runCurrent()
+
+            assertThat(collectedLocales).containsExactly(Locale.GERMAN)
+
+            Locale.setDefault(Locale.US)
+            receiverSlot.captured.onReceive(context, Intent(Intent.ACTION_LOCALE_CHANGED))
+            runCurrent()
+
+            assertThat(collectedLocales).containsExactly(
+                Locale.GERMAN,
+                Locale.US,
+            ).inOrder()
+
+            job.cancel()
+        } finally {
+            Locale.setDefault(originalDefault)
+        }
     }
 }

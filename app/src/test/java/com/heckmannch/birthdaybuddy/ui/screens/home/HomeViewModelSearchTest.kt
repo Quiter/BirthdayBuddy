@@ -34,6 +34,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.time.LocalDate
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelSearchTest {
@@ -100,6 +101,7 @@ class HomeViewModelSearchTest {
         whenever(coupleRepository.ignoredCouples).doReturn(MutableStateFlow(emptyList()))
         whenever(coupleRepository.ignoredCouplePairs).doReturn(MutableStateFlow(emptyList()))
         whenever(timeRepository.currentDate).doReturn(MutableStateFlow(LocalDate.of(2024, 5, 15)))
+        whenever(timeRepository.currentLocale).doReturn(MutableStateFlow(Locale.getDefault()))
         whenever(permissionChecker.hasContactsPermission()).doReturn(true)
     }
 

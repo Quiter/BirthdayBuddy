@@ -41,6 +41,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelGiftIdeaTest {
@@ -74,6 +75,7 @@ class HomeViewModelGiftIdeaTest {
 
         // Stub standard flows accessed on HomeViewModel initialization
         every { timeRepository.currentDate } returns MutableStateFlow(today)
+        every { timeRepository.currentLocale } returns MutableStateFlow(Locale.getDefault())
         every { contactRepository.labelConfigs } returns MutableStateFlow(emptyList())
         every { contactRepository.allContacts } returns MutableStateFlow(emptyList())
         every { contactRepository.otherEventsEnabled } returns MutableStateFlow(false)
