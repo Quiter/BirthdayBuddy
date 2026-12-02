@@ -93,24 +93,19 @@ import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
 
 /**
- * Verwaltet die Liste der Geburtstage.
- * Kümmert sich um den Empty-State und die exklusive Expansion von Items.
+ * Displays the scrollable list of upcoming birthdays, anniversaries, and custom events.
  *
- * ### WICHTIGE ARCHITEKTUR-HINWEISE FÜR KI-AGENTEN (LLMs):
- * 1. **LabelFilterBar als erstes LazyColumn-Item**:
- *    - Die [LabelFilterBar] wird als **erstes `item`** in der [LazyColumn] gerendert (Key:
- *      `"label_filter_bar"`), NICHT als separater Overlay oder Sticky-Header.
- *    - Dadurch scrollt sie mit der Liste nach oben weg und wird beim Hochscrollen wieder
- *      sichtbar — genau das erwartete Verhalten.
- *    - Do NOT convert it back to a Box/Column outside the LazyColumn: that would decouple
- *      it from the scroll state and break the `headerCount` accounting in [FastScrollbar].
- * 2. **headerCount-Vertrag**:
- *    - Der Aufrufer (HomeContent) berechnet `headerCount` als Summe der nicht-Contact-Items
- *      am Anfang der Liste: `(if (showLabelFilter) 1 else 0) + (if (showCoupleSuggestion) 1 else 0)`.
- *    - Dieser Wert MUSS an [FastScrollbar] weitergegeben werden, damit die Scrollbar-Höhen-
- *      berechnung korrekt arbeitet (Header = 56 dp, Contacts = 80 dp).
- *    - Bei jeder Änderung der Header-Items (Hinzufügen / Entfernen) MUSS `headerCount` in
- *      HomeContent entsprechend angepasst werden.
+ * Handles shimmer skeleton loading (`contacts == null`), permission/empty states, the optional
+ * [CoupleSuggestionBanner], and exclusive inline item expansion when no external detail selection
+ * callback ([onContactSelected]) is provided.
+ *
+ * ### `headerCount` Contract with [FastScrollbar]:
+ * - [HomeListDetailDisplay] computes `headerCount` as the number of non-contact items rendered
+ *   above the contact entries inside this [LazyColumn] (`1` when `selectedLabel ==
+ *   ContactLabels.LABEL_ANNIVERSARY && coupleSuggestion != null`, otherwise `0`).
+ * - Whenever leading non-contact items are added to or removed from this [LazyColumn], the
+ *   `headerCount` calculation in [HomeListDetailDisplay] MUST be updated in lockstep so
+ *   [FastScrollbar]'s height estimation stays accurate.
  */
 @Composable
 fun BirthdayList(
@@ -119,7 +114,6 @@ fun BirthdayList(
     hasContactPermission: Boolean,
     modifier: Modifier = Modifier,
     listState: LazyListState,
-    availableLabels: List<String> = emptyList(),
     selectedLabel: String? = null,
     searchQuery: String = "",
     actions: HomeActions,
@@ -383,7 +377,6 @@ fun BirthdayListPreview() {
             newlyAddedIdeaId = null,
             hasContactPermission = true,
             listState = rememberLazyListState(),
-            availableLabels = listOf("Familie", "Freunde"),
             actions = actions,
         )
     }

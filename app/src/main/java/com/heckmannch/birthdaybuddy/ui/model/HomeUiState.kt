@@ -20,7 +20,7 @@ data class PendingBirthdayEdit(
 )
 
 /**
- * Gebündelter UI-State für den Home-Bildschirm.
+ * Bundled UI state for the Home screen.
  */
 @Immutable
 data class HomeUiState(
@@ -31,7 +31,6 @@ data class HomeUiState(
     val selectedLabel: String? = null,
     val isResettingFilter: Boolean = false,
     val isSyncing: Boolean = false,
-    val searchFocusRequested: Boolean = false,
     val coupleSuggestion: CoupleSuggestionUiModel? = null,
     val hasContactPermission: Boolean = false,
     val pendingBirthdayEdit: PendingBirthdayEdit? = null,
