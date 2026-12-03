@@ -73,8 +73,15 @@ jobs:
           else
             # Ersetzt ungültige Zeichen im Branch-Namen durch Bindestriche
             safe_branch=$(echo "$branch" | sed 's/[^a-zA-Z0-9._-]/-/g')
+            # 4-stellige Versionen (z. B. 2.18.2.9) im Tag zweistellig auffüllen (2.18.2.09),
+            # damit GitHub auch Releases am selben UTC-Tag numerisch/chronologisch sortiert
+            if [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              tag_version=$(printf '%s.%s.%s.%02d' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "$((10#${BASH_REMATCH[4]}))")
+            else
+              tag_version="$version"
+            fi
             apk_name="BirthdayBuddy-${safe_branch}-${version}.apk"
-            tag_name="v${version}-${safe_branch}"
+            tag_name="v${tag_version}-${safe_branch}"
             release_name="Release v${version} (${safe_branch})"
             prerelease="true"
           fi
@@ -278,21 +285,26 @@ jobs:
           RELEASE_NAME: ${{ needs.check-version.outputs.release_name }}
           APK_NAME: ${{ needs.check-version.outputs.apk_name }}
           IS_PRERELEASE: ${{ needs.check-version.outputs.prerelease }}
+          TARGET_SHA: ${{ github.sha }}
         run: |
           PRERELEASE_FLAG=""
           if [ "$IS_PRERELEASE" = "true" ]; then
             PRERELEASE_FLAG="--prerelease"
           fi
 
-          echo "Ensuring release exists for tag $TAG_NAME..."
+          echo "Ensuring release exists for tag $TAG_NAME (target: $TARGET_SHA)..."
           if ! gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release create "$TAG_NAME" \
+              --target "$TARGET_SHA" \
               --title "$RELEASE_NAME" \
               --notes-file release_notes.md \
               $PRERELEASE_FLAG
           else
-            echo "Release $TAG_NAME already exists, updating title, notes, and prerelease state..."
+            echo "Release $TAG_NAME already exists, updating tag target, title, notes, and prerelease state..."
+            git tag -f "$TAG_NAME" "$TARGET_SHA"
+            git push origin "refs/tags/$TAG_NAME" --force
             gh release edit "$TAG_NAME" \
+              --target "$TARGET_SHA" \
               --title "$RELEASE_NAME" \
               --notes-file release_notes.md \
               $PRERELEASE_FLAG
