@@ -3,21 +3,21 @@
 # Core, Kotlin & Build System
 # ==============================================================================
 agp = "9.5.3"
-kotlin = "2.4.21"
-ksp = "2.3.14"
+kotlin = "2.5.0"
+ksp = "2.3.15"
 coreKtx = "1.19.1"
 splashscreen = "1.2.0"
 
 # ==============================================================================
 # Compose, UI & Design System (Material 3, MaterialKolor)
 # ==============================================================================
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 material = "1.14.0"
 materialColorUtilities = "6.1.0"
 coil = "3.6.3"
-haze = "2.1.0"
+haze = "2.2.0"
 
 # ==============================================================================
 # Navigation 3 & Adaptive Layouts
@@ -34,7 +34,7 @@ kotlinxSerialization = "1.13.0"
 # ==============================================================================
 # Dependency Injection & Async (Hilt, Coroutines, WorkManager)
 # ==============================================================================
-hilt = "2.60.1"
+hilt = "2.61"
 androidxHilt = "1.4.0"
 kotlinxCoroutines = "1.11.0"
 work = "2.12.0"
@@ -62,9 +62,9 @@ truth = "1.4.5"
 # - mockk: Für JVM Unit-Tests (src/test) mit Bedarf an Kotlin-spezifischem Mocking (mockkStatic, mockkObject, spyk)
 mockitoKotlin = "6.4.0"
 mockitoAndroid = "5.25.0"
-mockk = "1.14.12"
+mockk = "1.14.13"
 json = "20260814"
-roborazzi = "1.80.0"
+roborazzi = "1.81.0"
 robolectric = "4.18.1"
 baselineprofile = "1.5.0"
 profileinstaller = "1.4.1"
