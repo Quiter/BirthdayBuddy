@@ -20,7 +20,7 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 55
-        versionName = "2.18.2.14"
+        versionName = "2.18.3"
 
         testInstrumentationRunner = "com.heckmannch.birthdaybuddy.HiltTestRunner"
     }
@@ -151,9 +151,9 @@ dependencies {
     kspAndroidTest(libs.hilt.compiler)
 
     // Ensure KSP uses matching Kotlin metadata library version for Hilt compiler compatibility
-    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
-    kspTest("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
-    kspAndroidTest("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+    kspTest("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+    kspAndroidTest("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
