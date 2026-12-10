@@ -1227,3 +1227,8 @@
       - Explizite Übergabe von `--target "${{ github.sha }}"` bei `gh release create` und `gh release edit` (inklusive Tag-Synchronisation bei bestehenden Releases). Ohne `--target` wurden Branch-Prereleases standardmäßig an den Default-Branch `master` gehängt, wodurch alle `NewUI`-Releases dasselbe ältere Commit-Datum erhielten und auf GitHub alphabetisch statt chronologisch sortiert wurden (z. B. `2.18.2.9` vor `2.18.2.13`).
       - Zweistellige Null-Auffüllung des vierten Versionssegments in Feature-Branch-Tags (z. B. `v2.18.2.09-NewUI` statt `v2.18.2.9-NewUI`), sodass GitHub auch mehrere Prereleases am selben UTC-Tag zuverlässig in aufsteigender Reihenfolge (`.10` über `.09`) sortiert.
     - **Tag-Korrektur:** Bestehende `*-NewUI`-Release-Tags wurden auf ihre jeweiligen tatsächlichen `NewUI`-Commits umgehängt, sodass `v2.18.2.13-NewUI` ab sofort ganz oben steht.
+
+464. **Migration aller GitHub-Actions-Workflows auf Node.js 24 (`actions/checkout@v7`, `setup-java@v6`, `upload-artifact@v7`, `download-artifact@v8`) (CI/CD):**
+    - **[`ci.yml`](file:///E:/Benutzer/Christof/Entwicklung/StudioProjects/BirthdayBuddy/.github/workflows/ci.yml) & [`main.yml`](file:///E:/Benutzer/Christof/Entwicklung/StudioProjects/BirthdayBuddy/.github/workflows/main.yml):**
+      - Aktualisierung von `actions/checkout@v4` auf `actions/checkout@v7`, `actions/upload-artifact@v4` auf `actions/upload-artifact@v7` und `actions/download-artifact@v4` auf `actions/download-artifact@v8`, um die Node.js-20-Deprecation-Warnungen vollständig zu beheben und nativ auf `node24` auszuführen.
+      - Aktualisierung von `actions/setup-java@v5` auf `actions/setup-java@v6` (`gradle/actions/setup-gradle@v6` nutzt bereits `node24`).
