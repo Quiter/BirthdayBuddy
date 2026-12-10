@@ -30,3 +30,8 @@ local.properties
 .agents/external/
 .agents/skills/*
 !.agents/skills/projekt-kontext/
+
+# Generated Play Store marketing graphics (reproducible via PlayStore*Test + Roborazzi)
+playstore-screenshots/**/*.png
+playstore-screenshots/**/*.jpg
+playstore-screenshots/**/*.webp
