@@ -5,14 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
-
 // Action / Brand Colors
 val PixelBlue = Color(0xFF1A73E8)
 
@@ -30,7 +22,6 @@ val BirthdaySilverLight = Color(0xFF546E7A)
 val BirthdayKidBlue = Color(0xFF4285F4)
 val BirthdayKidPink = Color(0xFFF06292)
 val BirthdayKidAmber = Color(0xFFFFB300)
-val BirthdayKidAmberLight = Color(0xFFD97706)
 val BirthdayKidGreen = Color(0xFF4CAF50)
 
 val KidColors = listOf(
@@ -70,10 +61,6 @@ val birthdayGoldColor: Color
 val birthdaySilverColor: Color
     @Composable
     get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BirthdaySilver else BirthdaySilverLight
-
-val birthdayKidAmberColor: Color
-    @Composable
-    get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BirthdayKidAmber else BirthdayKidAmberLight
 
 /**
  * Default neutral frosted glass card gradient used across Home, Labels, and Settings.

@@ -37,6 +37,4 @@ data class ContactUiModel(
     val birthdayTier: BirthdayTier = BirthdayTier.REGULAR,
     val eventType: EventType = EventType.BIRTHDAY,
     val eventKey: String? = null,
-) {
-    val hasGiftIdeas: Boolean get() = giftIdeas.any { it.text.isNotBlank() }
-}
+)

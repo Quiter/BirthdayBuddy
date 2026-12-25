@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,10 +37,7 @@ import androidx.compose.ui.unit.dp
  * [bottom] for the bottom bar, and [horizontal] each side.
  */
 @Immutable
-data class PageInsets(val top: Dp, val bottom: Dp, val horizontal: Dp) {
-    fun scrollbarPadding(bottom: Dp = this.bottom): PaddingValues =
-        PaddingValues(top = top + 12.dp, bottom = bottom + 12.dp)
-}
+data class PageInsets(val top: Dp, val bottom: Dp, val horizontal: Dp)
 
 /**
  * How far [this] runs on past its start.

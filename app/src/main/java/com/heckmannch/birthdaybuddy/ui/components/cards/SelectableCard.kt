@@ -2,7 +2,6 @@ package com.heckmannch.birthdaybuddy.ui.components.cards
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,40 +26,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.state.ToggleableState
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisDisabled
-import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisHigh
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisLow
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardSubtitle
-import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardUnselected
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaSurfaceContainerHigh
 import com.heckmannch.birthdaybuddy.ui.theme.GlassCardSelectionMarkSize
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SelectedBorderWidth
 
 val SelectionMarkSize = GlassCardSelectionMarkSize
-
-/**
- * Wraps card content with a selection mode alpha dimming animation.
- */
-@Composable
-fun SelectableCard(
-    modifier: Modifier = Modifier,
-    isSelected: Boolean,
-    isSelectionMode: Boolean,
-    content: @Composable () -> Unit
-) {
-    val cardAlpha by animateFloatAsState(
-        targetValue = if (isSelectionMode && !isSelected) AlphaGlassCardUnselected else AlphaEmphasisHigh,
-        animationSpec = tween(200),
-        label = "card_alpha"
-    )
-
-    Box(modifier = modifier.graphicsLayer { alpha = cardAlpha }) {
-        content()
-    }
-}
 
 /**
  * Selection indicator mark placed at the trailing end of a card's row.
@@ -127,7 +102,7 @@ fun SelectionCheckIndicator(
     state: ToggleableState,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    accentColor: Color? = LocalAccent.current,
+    accentColor: Color? = null,
     ink: Color? = null
 ) {
     val colors = MaterialTheme.colorScheme

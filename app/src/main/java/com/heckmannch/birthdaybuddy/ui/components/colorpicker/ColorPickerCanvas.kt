@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.Dp
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaColorPickerMarkerShadow
 import com.heckmannch.birthdaybuddy.ui.theme.ColorPickerMarkerRadius
 import com.heckmannch.birthdaybuddy.ui.theme.ColorPickerMarkerStroke
-import com.heckmannch.birthdaybuddy.ui.theme.ColorPickerPanelDefaultHeight
+import com.heckmannch.birthdaybuddy.ui.theme.ColorPickerPanelHeight
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusMedium
 
 /**
@@ -68,7 +68,7 @@ fun SaturationValuePanel(
     hsv: HsvColor,
     onChange: (saturation: Float, value: Float) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = ColorPickerPanelDefaultHeight,
+    height: Dp = ColorPickerPanelHeight,
     contentDescription: String? = null,
 ) {
     val currentOnChange by rememberUpdatedState(onChange)

@@ -12,13 +12,11 @@ import androidx.compose.ui.unit.Dp
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardChipContainer
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardFillEnd
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardFlatEdge
-import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardMarkContainer
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardShadow
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaGlassCardSubtitle
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusLarge
 import com.heckmannch.birthdaybuddy.ui.theme.GlassCardHeightDefault
 import com.heckmannch.birthdaybuddy.ui.theme.GlassCardIconSize
-import com.heckmannch.birthdaybuddy.ui.theme.GlassCardMarkSize
 import com.heckmannch.birthdaybuddy.ui.theme.GlassDarkContentColor
 import com.heckmannch.birthdaybuddy.ui.theme.GlassLightContentColor
 import com.heckmannch.birthdaybuddy.ui.theme.GlassShadowColor
@@ -42,8 +40,6 @@ data class GlassCardStyle(
     val chipContentColor: Color,
     val actionContainerColor: Color,
     val actionContentColor: Color,
-    val markContainerColor: Color,
-    val markSize: Dp = GlassCardMarkSize,
     val cardColor: Color,
     val cardRadius: Dp = CornerRadiusLarge,
     val cardHeight: Dp = GlassCardHeightDefault,
@@ -56,8 +52,6 @@ data class GlassCardStyle(
 
     fun cardColors(bundleColors: List<Color>): List<Color> =
         if (bundleColors.isEmpty()) listOf(cardColor) else bundleColors
-
-    fun flatColor(color: Color): Color = color
 
     fun flatFill(color: Color?): Color =
         if (monochrome || color == null) cardColor else color.copy(alpha = FILL_ALPHA)
@@ -105,8 +99,7 @@ data class GlassCardStyle(
         chipContainerColor = GlassDarkContentColor.copy(alpha = chipContainerColor.alpha),
         chipContentColor = GlassDarkContentColor,
         actionContainerColor = GlassDarkContentColor,
-        actionContentColor = GlassLightContentColor,
-        markContainerColor = GlassDarkContentColor.copy(alpha = markContainerColor.alpha)
+        actionContentColor = GlassLightContentColor
     )
 
     companion object {
@@ -139,8 +132,6 @@ fun glassCardStyle(subtitleAlpha: Float = AlphaGlassCardSubtitle): GlassCardStyl
         chipContentColor = GlassLightContentColor,
         actionContainerColor = MaterialTheme.colorScheme.primaryContainer,
         actionContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        markContainerColor = GlassLightContentColor.copy(alpha = AlphaGlassCardMarkContainer),
-        markSize = GlassCardMarkSize,
         cardColor = MaterialTheme.colorScheme.surfaceContainerHigh
     )
 }

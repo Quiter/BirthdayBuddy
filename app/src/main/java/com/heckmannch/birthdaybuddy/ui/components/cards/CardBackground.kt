@@ -18,20 +18,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.heckmannch.birthdaybuddy.ui.theme.GlassDarkContentColor
 import com.heckmannch.birthdaybuddy.ui.theme.GlassLightContentColor
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 val LocalCardBackground = compositionLocalOf<Color?> { null }
-val LocalAccent = compositionLocalOf<Color?> { null }
-
-private const val CardSeparation = 0.15f
-
-@Composable
-fun Color.distinctFromCard(): Color {
-    val card = LocalCardBackground.current ?: return this
-    return ensureContrast(card, CardSeparation)
-}
 
 fun List<Color>.blend(): Color = when {
     isEmpty() -> Color.Transparent
@@ -84,32 +74,6 @@ fun List<Color>.requiresLightContent(): Boolean {
  */
 fun Color.contrastingContent(): Color =
     if (requiresLightContent()) GlassLightContentColor else GlassDarkContentColor
-
-fun Color.ensureContrast(
-    background: Color,
-    minLuminanceDiff: Float = 0.05f
-): Color {
-    val bgLum = background.luminance()
-    val fgLum = this.luminance()
-    val diff = abs(bgLum - fgLum)
-    if (diff >= minLuminanceDiff) return this
-    return if (bgLum > 0.5f) darken((minLuminanceDiff - diff + 0.05f).coerceIn(0f, 0.8f))
-    else lighten((minLuminanceDiff - diff + 0.05f).coerceIn(0f, 0.8f))
-}
-
-fun Color.lighten(factor: Float): Color = Color(
-    red = red + (1f - red) * factor,
-    green = green + (1f - green) * factor,
-    blue = blue + (1f - blue) * factor,
-    alpha = alpha
-)
-
-fun Color.darken(factor: Float): Color = Color(
-    red = red * (1f - factor),
-    green = green * (1f - factor),
-    blue = blue * (1f - factor),
-    alpha = alpha
-)
 
 val LayoutDirection.isRtl: Boolean get() = this == LayoutDirection.Rtl
 
