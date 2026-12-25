@@ -13,7 +13,7 @@
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
 
 # ==============================================================================
-# 2. Room Database (Room 2.8.4)
+# 2. Room Database
 # ==============================================================================
 # Room uses KSP-generated code and ships with its own AAR consumer rules.
 # Blanket rules like `-keep @Entity class * { *; }` prevent R8 from inlining or

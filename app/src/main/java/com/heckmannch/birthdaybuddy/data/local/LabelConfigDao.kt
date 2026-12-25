@@ -23,12 +23,6 @@ interface LabelConfigDao {
     suspend fun getAllConfigsImmediate(): List<LabelConfigEntity>
 
     /**
-     * Retrieves the label configuration for a specific label name.
-     */
-    @Query("SELECT * FROM label_configs WHERE name = :name")
-    suspend fun getConfigForLabel(name: String): LabelConfigEntity?
-
-    /**
      * Inserts or updates a single label configuration.
      */
     @Upsert

@@ -69,10 +69,4 @@ interface PendingNotificationDao {
      */
     @Query("DELETE FROM pending_notifications WHERE year < :currentYear - 1 OR (year < :currentYear AND isDone = 1)")
     suspend fun deleteOldNotifications(currentYear: Int)
-
-    /**
-     * Deletes all pending notifications from the database.
-     */
-    @Query("DELETE FROM pending_notifications")
-    suspend fun deleteAll()
 }
