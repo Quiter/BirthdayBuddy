@@ -129,7 +129,7 @@
 
 ### 📸 Screenshot-Tests (`app/src/test/java/.../screenshot/`)
 Roborazzi-basierte Screenshot-Tests (JVM, ohne Emulator).
-- **Testklassen**: `BaseScreenshotTest`, `HomeContentScreenshotTest`, `BirthdayListScreenshotTest`, `BirthdayItemScreenshotTest`, `OnboardingScreenshotTest`, `SettingsOverviewScreenshotTest`, `ThemeSettingsScreenshotTest`, `CalendarSettingsScreenshotTest`, `NotificationSettingsScreenshotTest`, `BackupScreenshotTest`, `LabelSettingsScreenshotTest`, `SyncScreenshotTest`.
+- **Testklassen**: `BaseScreenshotTest`, `HomeContentScreenshotTest`, `BirthdayListScreenshotTest`, `BirthdayItemScreenshotTest`, `LabelsScreenScreenshotTest`, `OnboardingScreenshotTest`, `SettingsOverviewScreenshotTest`, `ThemeSettingsScreenshotTest`, `CalendarSettingsScreenshotTest`, `NotificationSettingsScreenshotTest`, `OtherEventsSettingsScreenshotTest`, `StorageSettingsScreenshotTest`, `BackupScreenshotTest`, `LabelSettingsScreenshotTest`, `SyncScreenshotTest`.
 - **Golden-Images**: `app/src/test/snapshots/images/`
 - **Größen-Matrix**: `phoneSize` (360x640 dp), `phoneTallSize` (360x1000 dp), `tabletSize` (840x640 dp).
 - **Gradle-Tasks**: `./gradlew recordRoborazziDebug`, `./gradlew verifyRoborazziDebug`, `./gradlew compareRoborazziDebug`.
