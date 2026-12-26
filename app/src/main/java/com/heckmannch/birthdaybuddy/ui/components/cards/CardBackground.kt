@@ -13,13 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import com.heckmannch.birthdaybuddy.ui.theme.GlassDarkContentColor
-import com.heckmannch.birthdaybuddy.ui.theme.GlassLightContentColor
-import kotlin.math.max
-import kotlin.math.min
 
 val LocalCardBackground = compositionLocalOf<Color?> { null }
 
@@ -34,47 +29,6 @@ fun List<Color>.blend(): Color = when {
     )
 }
 
-private const val WcagContrastOffset = 0.05f
-
-/**
- * Computes the WCAG 2.1 contrast ratio `(max(L1, L2) + 0.05f) / (min(L1, L2) + 0.05f)` between
- * this [Color] and [other] using relative sRGB luminances (`1f` to `21f`).
- *
- * Semi-transparent colors should be composited over their backing surface via `compositeOver`
- * before measuring contrast.
- */
-fun Color.contrastRatio(other: Color): Float {
-    val l1 = luminance()
-    val l2 = other.luminance()
-    return (max(l1, l2) + WcagContrastOffset) / (min(l1, l2) + WcagContrastOffset)
-}
-
-/**
- * Returns `true` when [GlassLightContentColor] achieves a higher WCAG 2.1 contrast ratio against
- * this background color than [GlassDarkContentColor].
- */
-fun Color.requiresLightContent(): Boolean =
-    contrastRatio(GlassLightContentColor) > contrastRatio(GlassDarkContentColor)
-
-/**
- * Returns `true` when [GlassLightContentColor] achieves a higher worst-case (minimum) WCAG 2.1
- * contrast ratio across all stops in this gradient color list than [GlassDarkContentColor],
- * ensuring no region of a multi-stop card gradient becomes unreadable.
- */
-fun List<Color>.requiresLightContent(): Boolean {
-    if (isEmpty()) return false
-    val minLightContrast = minOf { it.contrastRatio(GlassLightContentColor) }
-    val minDarkContrast = minOf { it.contrastRatio(GlassDarkContentColor) }
-    return minLightContrast > minDarkContrast
-}
-
-/**
- * Returns whichever of [GlassLightContentColor] or [GlassDarkContentColor] achieves the higher
- * WCAG 2.1 contrast ratio against this background color.
- */
-fun Color.contrastingContent(): Color =
-    if (requiresLightContent()) GlassLightContentColor else GlassDarkContentColor
-
 val LayoutDirection.isRtl: Boolean get() = this == LayoutDirection.Rtl
 
 @Composable
@@ -85,9 +39,6 @@ fun endEdgeX(width: Float, rtl: Boolean, inset: Float = 0f): Float = if (rtl) in
 
 fun startToEndGradient(colors: List<Color>, rtl: Boolean): Brush =
     Brush.horizontalGradient(if (rtl) colors.reversed() else colors)
-
-fun startToEndGradient(startColor: Color, endColor: Color, rtl: Boolean): Brush =
-    startToEndGradient(listOf(startColor, endColor), rtl)
 
 const val PressedScale = 0.97f
 

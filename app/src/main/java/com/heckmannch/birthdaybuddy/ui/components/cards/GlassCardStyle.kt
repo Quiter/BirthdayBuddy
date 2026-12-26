@@ -22,6 +22,7 @@ import com.heckmannch.birthdaybuddy.ui.theme.GlassLightContentColor
 import com.heckmannch.birthdaybuddy.ui.theme.GlassShadowColor
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingExtraSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
+import com.heckmannch.birthdaybuddy.ui.util.requiresLightContent
 
 /**
  * Visual style configuration for frosted glass cards across BirthdayBuddy screens
@@ -29,8 +30,6 @@ import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
  */
 @Immutable
 data class GlassCardStyle(
-    val monochrome: Boolean = false,
-    val outlines: Boolean = true,
     val iconSize: Dp = GlassCardIconSize,
     val titleColor: Color,
     val subtitleColor: Color,
@@ -54,7 +53,7 @@ data class GlassCardStyle(
         if (bundleColors.isEmpty()) listOf(cardColor) else bundleColors
 
     fun flatFill(color: Color?): Color =
-        if (monochrome || color == null) cardColor else color.copy(alpha = FILL_ALPHA)
+        color?.copy(alpha = FILL_ALPHA) ?: cardColor
 
     /**
      * Adapts foreground colors and text shadows for legibility across all stops of [gradientColors].
@@ -64,13 +63,11 @@ data class GlassCardStyle(
      * foreground color that maximizes the minimum contrast across all gradient stops.
      */
     fun onCard(gradientColors: List<Color>): GlassCardStyle {
-        if (monochrome) return this
-
         val stops = cardColors(gradientColors)
         if (stops.size == 1) return onFill(stops.first())
 
         val resolvedStops = stops.map(::resolveOverCard)
-        if (resolvedStops.requiresLightContent()) return this
+        if (resolvedStops.requiresLightContent(GlassLightContentColor, GlassDarkContentColor)) return this
 
         return withDarkContent()
     }
@@ -80,10 +77,8 @@ data class GlassCardStyle(
      * compositing semi-transparent fills over [cardColor] prior to WCAG 2.1 contrast evaluation.
      */
     fun onFill(color: Color?): GlassCardStyle {
-        if (monochrome) return this
-
         val resolvedFill = resolveOverCard(color ?: cardColor)
-        if (resolvedFill.requiresLightContent()) return this
+        if (resolvedFill.requiresLightContent(GlassLightContentColor, GlassDarkContentColor)) return this
 
         return withDarkContent()
     }
@@ -121,8 +116,6 @@ fun glassCardStyle(subtitleAlpha: Float = AlphaGlassCardSubtitle): GlassCardStyl
     )
 
     return GlassCardStyle(
-        monochrome = false,
-        outlines = true,
         iconSize = GlassCardIconSize,
         titleColor = GlassLightContentColor,
         subtitleColor = GlassLightContentColor.copy(alpha = subtitleAlpha),

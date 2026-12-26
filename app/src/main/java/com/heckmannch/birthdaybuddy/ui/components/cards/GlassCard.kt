@@ -199,24 +199,20 @@ fun GlassCardLayout(
                 val cr = CornerRadius(cardStyle.cardRadius.toPx())
                 val rtl = layoutDirection.isRtl
 
-                val fill = if (cardStyle.monochrome) {
-                    SolidColor(cardStyle.cardColor)
+                val fill = Brush.linearGradient(
+                    colors = listOf(
+                        baseColor.copy(alpha = AlphaGlassCardFillStart),
+                        midColor.copy(alpha = AlphaGlassCardFillMid),
+                        endColor.copy(alpha = AlphaGlassCardFillEnd)
+                    ),
+                    start = Offset(startEdgeX(w, rtl), h),
+                    end = Offset(endEdgeX(w, rtl), 0f)
+                )
+
+                val border = if (colors.all { it == baseColor }) {
+                    SolidColor(cardStyle.flatEdgeColor)
                 } else {
                     Brush.linearGradient(
-                        colors = listOf(
-                            baseColor.copy(alpha = AlphaGlassCardFillStart),
-                            midColor.copy(alpha = AlphaGlassCardFillMid),
-                            endColor.copy(alpha = AlphaGlassCardFillEnd)
-                        ),
-                        start = Offset(startEdgeX(w, rtl), h),
-                        end = Offset(endEdgeX(w, rtl), 0f)
-                    )
-                }
-
-                val border = when {
-                    cardStyle.monochrome || !cardStyle.outlines -> null
-                    colors.all { it == baseColor } -> SolidColor(cardStyle.flatEdgeColor)
-                    else -> Brush.linearGradient(
                         colors = listOf(
                             GlassHighlightColor.copy(alpha = AlphaGlassCardBorderHighlight),
                             midColor.copy(alpha = AlphaGlassCardBorderMid),
@@ -232,13 +228,11 @@ fun GlassCardLayout(
                 onDrawWithContent {
                     drawRoundRect(brush = fill, cornerRadius = cr)
                     drawContent()
-                    if (border != null) {
-                        drawRoundRect(
-                            brush = border,
-                            cornerRadius = cr,
-                            style = borderStroke
-                        )
-                    }
+                    drawRoundRect(
+                        brush = border,
+                        cornerRadius = cr,
+                        style = borderStroke
+                    )
                 }
             }
             .then(if (expandedContent == null) clickModifier else Modifier)
@@ -267,7 +261,7 @@ fun GlassCardLayout(
 
                     SelectionMark(
                         selected = selected,
-                        ink = cardStyle.titleColor.takeIf { !cardStyle.monochrome }
+                        ink = cardStyle.titleColor
                     )
                 }
             } else {
@@ -295,7 +289,7 @@ fun GlassCardLayout(
 
                         SelectionMark(
                             selected = selected,
-                            ink = cardStyle.titleColor.takeIf { !cardStyle.monochrome }
+                            ink = cardStyle.titleColor
                         )
                     }
 

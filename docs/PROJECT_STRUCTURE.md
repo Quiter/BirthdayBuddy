@@ -68,7 +68,7 @@
   - Modelle: `ContactUiModel`, `CoupleSuggestionUiModel`, `HomeUiState`, `BirthdayTier` (Enum), `LabelManagementModel`, `SampleData`.
 - **UI Components & Illustrations (`ui.components`, `ui.illustrations`)**:
   - **Bars (`ui.components.bars/`)**: `AppTopHeader` (zentraler Header mit animierter Suchleiste), `GlassPillBar` (`FloatingPillBar`), `GlassBlur` (`LocalBackdropHaze`, `glassFill`).
-  - **Cards (`ui.components.cards/`)**: `GlassCard` (`GlassCardLayout`, `GlassCardScope`, `GlassCardTag`, `GlassCardExpandButton`, `GlassCardLoading`), `ContactCard` (`BirthdayCard`), `GlassCardStyle`, `CardBackground`, `CardBorder`, `SelectableCard`, `SwipeableCard`.
+  - **Cards (`ui.components.cards/`)**: `GlassCard` (`GlassCardLayout`, `GlassCardScope`, `GlassCardTag`, `GlassCardExpandButton`, `GlassCardLoading`), `ContactCard` (`BirthdayCard`), `GlassCardStyle`, `CardBackground`, `CardBorder`, `SelectableCard`.
   - **Color Picker (`ui.components.colorpicker/`)**: `ColorPickerDialog` (Portrait- & Landscape-Layout), `ColorPickerCanvas` (`HsvColor`, `SaturationValuePanel`, `HueSlider`), `ColorPresets` (`ColorPresetGrid`, `ColorPresetSwatch`, `PRESET_GRID_COLUMNS`, `PICKER_PRESET_COLUMNS`).
   - **Layout (`ui.components.layout/`)**: `ResponsiveLayout` (`WindowSizeClass`, `AppResponsiveScaffold`, `AdaptiveContentContainer`), `PageScaffold` (`PinnedHeaderPage`, `FloatingBarsLayout`, `PageInsets`).
   - **Settings (`ui.components.settings/`)**: Morphe-inspiriertes Material-3-Expressive-System aus `ConnectedShapes` (`ConnectedShapes.Pill`/`.Card`, `CornerRadii`, `rememberPressShape`, `shapedClickable`, `shapedToggleable`), `SegmentedGroup` (`SettingsGroup`, `ListSegment`, `FoldingVisibility`), `SettingsSearch` (`SettingsSearch`, `SettingsSearchState`, `SearchableSetting`, `SettingsSection`, `SettingsColumn`, `SettingsSearchBackHandler`), `OptionTiles` (`OptionGroup`, `SelectionTile`, `ModernIconOptionCard`), `SettingsNotice` (`SettingsNotice`, `SettingsFooter`, `InfoStatBox`, `SettingsEmptyState`), `SettingsRows` (`SurfaceCard`, `SettingsItemCard`, `SectionCard`, `ToggleSwitch`, `SettingsItem`, `SettingsSwitchItem`, `ThemedIcon`, `IconTextRow`, `ForwardChevronIcon`), `SettingsLayout` (`SettingsPageHeader`, `SettingsHeaderActionButton`, `SettingsSubpageScaffold`, `verticalScrollFade`) und `SettingsDetailPane` (`SettingsDetailPane`, `SettingsDetailPlaceholder`).
@@ -101,7 +101,7 @@
 
 ## 📁 Utilities (`util` & `ui.util`)
 - `util/`: `AlarmScheduler.kt`, `Clock.kt`, `ContextExtensions.kt` (`findActivity`, `openAppSettings`, `openDefaultCalendarApp`), `JsonUtils.kt` (SSOT JSON), `StringUtils.kt`, `IntentExtras.kt`, `IntentParser.kt`, `MessengerUtils.kt`, `MessengerIntentBuilder.kt` (SSOT für Messenger- & SMS-Intents), `PermissionHelper.kt`.
-- `ui.util/`: `ContactActions.kt` (System-Intents & Aktionen), `ColorUtils.kt` (HSV-, HEX-, Darken- & Kontrast-Helfer).
+- `ui.util/`: `ContactActions.kt` (System-Intents & Aktionen), `ColorUtils.kt` (HSV-, HEX-, Darken- & WCAG-2.1-Kontrast-Helfer).
 
 ## 📁 Widget (`widget`)
 - `BirthdayWidget.kt`, `BirthdayWidgetReceiver.kt`, `BirthdayWidgetWorker.kt`, `WidgetLayoutHelper.kt`: Glance-basierte Home-Screen-Widgets & Layoutberechnungen.

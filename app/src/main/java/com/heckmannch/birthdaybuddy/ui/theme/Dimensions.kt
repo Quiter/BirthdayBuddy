@@ -147,8 +147,6 @@ val GlassCardMarkSize = 24.dp
 val GlassCardSelectionMarkSize = 28.dp
 val GlassCardTagIconSize = 12.dp
 val GlassCardSubtitleIconSize = 16.dp
-val GlassCardSwipeThreshold = 90.dp
-val GlassCardSwipeIconSize = 22.dp
 val GlassCardSkeletonTitleHeight = 18.dp
 val GlassCardSkeletonSubtitleHeight = 14.dp
 

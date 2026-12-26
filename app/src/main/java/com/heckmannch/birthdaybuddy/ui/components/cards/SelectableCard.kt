@@ -34,6 +34,7 @@ import com.heckmannch.birthdaybuddy.ui.theme.AlphaSurfaceContainerHigh
 import com.heckmannch.birthdaybuddy.ui.theme.GlassCardSelectionMarkSize
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SelectedBorderWidth
+import com.heckmannch.birthdaybuddy.ui.util.contrastingContent
 
 val SelectionMarkSize = GlassCardSelectionMarkSize
 

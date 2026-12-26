@@ -147,8 +147,6 @@ fun ContactCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     selected: Boolean? = null,
-    startSwipeAction: SwipeAction? = null,
-    endSwipeAction: SwipeAction? = null,
     trailing: (@Composable ContactCardScope.() -> Unit)? = null
 ) {
     val defaultGradient = defaultCardGradient()
@@ -186,24 +184,18 @@ fun ContactCard(
         }
     }
 
-    SwipeableCardContainer(
+    ContactCardLayout(
         modifier = modifier,
-        start = startSwipeAction,
-        end = endSwipeAction,
-        enabled = startSwipeAction != null || endSwipeAction != null
+        gradientColors = gradientColors,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        selected = selected,
+        trailing = trailing
     ) {
-        ContactCardLayout(
-            gradientColors = gradientColors,
-            onClick = onClick,
-            onLongClick = onLongClick,
-            selected = selected,
-            trailing = trailing
-        ) {
-            ContactCardContent(
-                contact = contact,
-                subtitleLine = subtitleLine
-            )
-        }
+        ContactCardContent(
+            contact = contact,
+            subtitleLine = subtitleLine
+        )
     }
 }
 
@@ -217,8 +209,6 @@ fun BirthdayCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     selected: Boolean? = null,
-    startSwipeAction: SwipeAction? = null,
-    endSwipeAction: SwipeAction? = null,
     trailing: (@Composable ContactCardScope.() -> Unit)? = null
 ) {
     ContactCard(
@@ -227,8 +217,6 @@ fun BirthdayCard(
         modifier = modifier,
         onLongClick = onLongClick,
         selected = selected,
-        startSwipeAction = startSwipeAction,
-        endSwipeAction = endSwipeAction,
         trailing = trailing
     )
 }

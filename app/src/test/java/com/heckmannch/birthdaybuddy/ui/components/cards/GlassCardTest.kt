@@ -35,6 +35,9 @@ import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.defaultCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.labelHiddenCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.labelIgnoredCardGradient
+import com.heckmannch.birthdaybuddy.ui.util.contrastRatio
+import com.heckmannch.birthdaybuddy.ui.util.contrastingContent
+import com.heckmannch.birthdaybuddy.ui.util.requiresLightContent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
