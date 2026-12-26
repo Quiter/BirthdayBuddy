@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">BirthdayBuddy</string>
     <string name="bullet_point">"• "</string>
 
@@ -95,7 +95,7 @@
     <string name="dialog_save">Save</string>
     <string name="dialog_time_title">Select time</string>
     <string name="dialog_rule_duplicate_error">A reminder for this lead time already exists</string>
-    <string name="dialog_rule_range_error">Lead time must be between %1$d and %2$d days</string>
+    <string name="dialog_rule_range_error" tools:ignore="PluralsCandidate">Lead time must be between %1$d and %2$d days</string>
 
     <plurals name="dialog_rule_unit_days">
         <item quantity="one">Day before</item>
@@ -505,8 +505,10 @@
     <string name="labels_cancel">Cancel</string>
     <string name="labels_all_card">All Labels</string>
     <string name="labels_all_card_desc">All contacts with assigned labels</string>
-    <string name="labels_count_contacts_one">1 contact</string>
-    <string name="labels_count_contacts_many">%1$d contacts</string>
+    <plurals name="labels_count_contacts">
+        <item quantity="one">%1$d contact</item>
+        <item quantity="other">%1$d contacts</item>
+    </plurals>
     <string name="labels_section_hidden">Hidden Labels</string>
     <string name="labels_section_ignored">Ignored Labels</string>
     <string name="settings_search">Search settings</string>

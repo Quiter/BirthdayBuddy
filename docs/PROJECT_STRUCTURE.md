@@ -33,7 +33,7 @@
   - `CoupleRepositoryImpl.kt`: Verknüpfung verheirateter Ehepartner & Vorschlagsverwaltung.
   - `SettingsRepositoryImpl.kt`: Thread-sichere Mutation von `AppSettings` via `Mutex`.
   - `NotificationRepositoryImpl.kt`, `CalendarSyncRepositoryImpl.kt`, `TimeRepositoryImpl.kt`, `StorageRepositoryImpl.kt`.
-  - Helpers & Data Sources: `RepositoryTransactionHelper`, `GiftIdeaBackupManager`, `BirthdayWidgetUpdater`, `NotificationSchedulerImpl`, `SystemCalendarDataSourceImpl`, `SystemCalendarInfo`, `SystemContactDataSource`.
+  - Helpers & Data Sources: `RepositoryTransactionHelper`, `WidgetUpdaterExtensions`, `GiftIdeaBackupManager`, `BirthdayWidgetUpdater`, `NotificationSchedulerImpl`, `SystemCalendarDataSourceImpl`, `SystemCalendarInfo`, `SystemContactDataSource`.
 - **Mapper & Provider (`data.mapper`, `data.permission`, `data.util`)**:
   - Mapper: `ContactDbMapper`, `AppSettingsMapper`.
   - Berechtigungen: `AndroidPermissionChecker.kt`.
@@ -100,7 +100,7 @@
 - `NotificationHelper.kt` & `NotificationTextFormatter.kt`: System-Notification-Manager Wrapper & Textgenerierung.
 
 ## 📁 Utilities (`util` & `ui.util`)
-- `util/`: `AlarmScheduler.kt`, `JsonUtils.kt` (SSOT JSON), `DateUtils.kt`, `StringUtils.kt`, `ContextExtensions.kt`, `IntentExtras.kt`, `IntentParser.kt`, `MessengerUtils.kt`, `MessengerIntentBuilder.kt` (SSOT für Messenger- & SMS-Intents), `WidgetUpdater.kt`, `NotificationScheduler.kt`.
+- `util/`: `AlarmScheduler.kt`, `Clock.kt`, `ContextExtensions.kt` (`findActivity`, `openAppSettings`, `openDefaultCalendarApp`), `JsonUtils.kt` (SSOT JSON), `StringUtils.kt`, `IntentExtras.kt`, `IntentParser.kt`, `MessengerUtils.kt`, `MessengerIntentBuilder.kt` (SSOT für Messenger- & SMS-Intents), `PermissionHelper.kt`.
 - `ui.util/`: `ContactActions.kt` (System-Intents & Aktionen), `ColorUtils.kt` (HSV-, HEX-, Darken- & Kontrast-Helfer).
 
 ## 📁 Widget (`widget`)
@@ -118,10 +118,10 @@
 ### 📁 Lokale JVM Unit-Tests (`app/src/test`)
 - **Infrastructure & Root**: `MainDispatcherRule.kt`, `AppViewModelTest.kt`, `BootReceiverTest.kt`, `app/src/test/resources/robolectric.properties` (Globales SDK=35 Pinning).
 - **Data Layer**: `ContactDaoTest`, `PendingNotificationDaoTest`, `ConvertersTest`, `GiftIdeaConvertersTest`, DB-Mapper-Tests, `RepositoryTransactionHelperTest`, Repository-Tests (`ContactRepositoryImplTest`, `CoupleRepositoryImplTest`, `GiftIdeaRepositoryImplTest`, `NotificationRepositoryImplTest`, `CalendarSyncRepositoryImplTest`, `StorageRepositoryImplTest`, etc.).
-- **Domain Layer**: Tests für Use Cases (`GetContactsUseCaseTest`, `GetPendingNotificationsUseCaseTest`, etc.) und Utilities (`PhoneNumberNormalizerTest`, `NotificationKeyUtilsTest`, `ContactFilterLogicTest`).
+- **Domain Layer**: Tests für Use Cases (`GetContactsUseCaseTest`, `GetPendingNotificationsUseCaseTest`, etc.) und Utilities (`DateUtilsTest`, `PhoneNumberNormalizerTest`, `NotificationKeyUtilsTest`, `ContactFilterLogicTest`).
 - **Platform & Notification**: `BirthdayAppFunctionServiceTest`, `NotificationAlarmReceiverTest`, `NotificationActionReceiverTest`, `NotificationTextFormatterTest`, `NotificationWorkerTest`, `SnoozeWorkerTest`.
 - **UI & ViewModels**: Feature-co-located ViewModel-Tests (`HomeViewModelTest`, `OnboardingViewModelTest`, `BackupViewModelTest`, `CalendarViewModelTest`, `LabelViewModelTest`, `ThemeViewModelTest`, `SyncViewModelTest`, `StorageSettingsViewModelTest`), Compose-Komponenten- & UI-Util-Tests (`BirthdayListTest`, `GiftIdeaListTest`, `SearchBarTest`, `FastScrollbarBoundsTest`, `AppTopHeaderTest`, `GlassCardTest`, `SettingsComponentsTest`, `ColorPickerComponentsTest`, `ColorUtilsTest`, `ContactActionsTest`).
-- **Utilities & Widgets**: `AlarmSchedulerTest`, `IntentParserTest`, `IntentExtrasTest`, `MessengerIntentBuilderTest`, `WidgetLayoutHelperTest`, `BirthdayWidgetWorkerTest`.
+- **Utilities & Widgets**: `AlarmSchedulerTest`, `ContextExtensionsTest`, `IntentParserTest`, `IntentExtrasTest`, `MessengerIntentBuilderTest`, `WidgetLayoutHelperTest`, `BirthdayWidgetWorkerTest`.
 
 ### 📁 Instrumentierte Integrationstests (`app/src/androidTest`)
 - DB-Migrationstests: `MigrationTest.kt` (V1–V13), `SettingsMigrationTest.kt` (V1–V14).

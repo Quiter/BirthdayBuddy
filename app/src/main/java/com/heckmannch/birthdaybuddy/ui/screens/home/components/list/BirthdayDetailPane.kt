@@ -127,8 +127,8 @@ import com.heckmannch.birthdaybuddy.ui.theme.SpacingNone
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingTiny
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import com.heckmannch.birthdaybuddy.ui.theme.birthdayGoldColor
-import com.heckmannch.birthdaybuddy.util.hasYear
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState

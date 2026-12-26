@@ -11,7 +11,7 @@ import com.heckmannch.birthdaybuddy.domain.repository.CalendarSyncRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.GetDetectedOtherEventsUseCase
 import com.heckmannch.birthdaybuddy.domain.util.CalendarStringProvider
-import com.heckmannch.birthdaybuddy.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import com.heckmannch.birthdaybuddy.util.mergeNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher

@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
-import android.provider.Settings
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.ActivityCompat
@@ -17,6 +16,7 @@ import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
 import com.heckmannch.birthdaybuddy.domain.util.PhoneNumberNormalizer
 import com.heckmannch.birthdaybuddy.util.MessengerIntentBuilder
 import com.heckmannch.birthdaybuddy.util.findActivity
+import com.heckmannch.birthdaybuddy.util.openAppSettings
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -206,17 +206,7 @@ class ContactActions @Inject constructor(
      * Öffnet die App-Einstellungen (für Berechtigungen).
      */
     fun openAppSettings() {
-        try {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
-            startActivitySafely(intent)
-        } catch (_: ActivityNotFoundException) {
-            // Expected: no handler installed for this intent
-            Log.w(TAG, "Keine Einstellungs-App gefunden.")
-        } catch (e: SecurityException) {
-            Log.e(TAG, "Sicherheitsfehler beim Öffnen der App-Einstellungen.", e)
-        }
+        context.openAppSettings()
     }
 
     /**

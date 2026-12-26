@@ -85,7 +85,7 @@ class GiftIdeaRepositoryImpl @Inject constructor(
                 },
             )
         }
-        updateWidgetSafely()
+        widgetUpdater.updateWidgetSafely(TAG, "Error updating widget after gift idea update")
     }
 
     private suspend fun resolveContactForGiftIdea(
@@ -269,22 +269,8 @@ class GiftIdeaRepositoryImpl @Inject constructor(
 
             if (contactsToUpdate.isNotEmpty()) {
                 contactDao.upsertContacts(contactsToUpdate)
-                updateWidgetSafely()
+                widgetUpdater.updateWidgetSafely(TAG, "Error updating widget after gift idea update")
             }
-        }
-    }
-
-    /**
-     * Triggers a best-effort home screen widget refresh so widget rendering failures cannot
-     * abort or mask already-committed gift idea persistence.
-     */
-    private suspend fun updateWidgetSafely() {
-        try {
-            widgetUpdater.updateWidget()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error updating widget after gift idea update: ${e.message}", e)
         }
     }
 

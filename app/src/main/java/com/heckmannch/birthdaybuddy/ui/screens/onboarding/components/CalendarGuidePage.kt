@@ -1,9 +1,5 @@
 package com.heckmannch.birthdaybuddy.ui.screens.onboarding.components
 
-import android.content.Context
-import android.content.Intent
-import android.provider.CalendarContract
-import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +35,7 @@ import com.heckmannch.birthdaybuddy.ui.theme.OnboardingCalendarCellSize
 import com.heckmannch.birthdaybuddy.ui.theme.SearchBarHeight
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
+import com.heckmannch.birthdaybuddy.util.openDefaultCalendarApp
 
 @Composable
 fun CalendarGuidePage() {
@@ -88,7 +85,7 @@ fun CalendarGuidePage() {
         },
         actionButton = {
             Button(
-                onClick = { openDefaultCalendarApp(context) },
+                onClick = { context.openDefaultCalendarApp() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(SearchBarHeight),
@@ -109,31 +106,6 @@ fun CalendarGuidePage() {
         }
     )
 }
-
-private fun openDefaultCalendarApp(context: Context) {
-    try {
-        val builder = CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
-        android.content.ContentUris.appendId(builder, System.currentTimeMillis())
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            data = builder.build()
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Log.w(TAG, "Standard-Kalenderansicht konnte nicht geöffnet werden, versuche Fallback-Kategorie", e)
-        try {
-            val intent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_APP_CALENDAR)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (e2: Exception) {
-            Log.e(TAG, "Could not open calendar app", e2)
-        }
-    }
-}
-
-private const val TAG = "CalendarGuidePage"
 
 @Preview(showSystemUi = true)
 @Composable

@@ -223,13 +223,7 @@ class CoupleRepositoryImpl @Inject constructor(
      * rethrown to preserve structured concurrency.
      */
     private suspend fun updateWidgetAndSyncCalendar(): Unit = withContext(ioDispatcher) {
-        try {
-            widgetUpdater.updateWidget()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error updating widget after couple update: ${e.message}", e)
-        }
+        widgetUpdater.updateWidgetSafely(TAG, "Error updating widget after couple update")
 
         try {
             val currentSettings = settingsRepository.getSettingsImmediate()

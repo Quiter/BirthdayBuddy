@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,11 +111,11 @@ internal fun OtherEventsSettingsScreenContent(
                 SettingsSection(title = stringResource(R.string.other_events_section_detected)) {
                     SettingsGroup {
                         uiState.detectedEvents.forEach { event ->
-                            val subtitle = if (event.contactCount == 1) {
-                                stringResource(R.string.labels_count_contacts_one)
-                            } else {
-                                stringResource(R.string.labels_count_contacts_many, event.contactCount)
-                            }
+                            val subtitle = pluralStringResource(
+                                R.plurals.labels_count_contacts,
+                                event.contactCount,
+                                event.contactCount,
+                            )
 
                             SettingsSwitchItem(
                                 title = event.eventKey.toDisplayLabel(),

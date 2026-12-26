@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,11 +70,11 @@ internal fun LabelCard(
         else -> defaultCardGradient()
     }
 
-    val contactCountText = if (contactsCount == 1) {
-        stringResource(R.string.labels_count_contacts_one)
-    } else {
-        stringResource(R.string.labels_count_contacts_many, contactsCount)
-    }
+    val contactCountText = pluralStringResource(
+        R.plurals.labels_count_contacts,
+        contactsCount,
+        contactsCount,
+    )
 
     GlassCardLayout(
         modifier = modifier,

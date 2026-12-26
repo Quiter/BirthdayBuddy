@@ -67,6 +67,7 @@ const val AlphaEmphasisLow = 0.5f
 const val AlphaEmphasisSubtle = 0.3f
 const val AlphaEmphasisDisabled = 0.38f
 const val AlphaScrollbarThumb = 0.9f
+const val AlphaHeaderBand = 0.9f
 const val AlphaContainerSubtle = 0.15f
 const val AlphaContainerLow = 0.1f
 const val AlphaContainerMuted = 0.08f
@@ -186,6 +187,7 @@ const val SettingsAnimDurationShortMs = 180
 const val SettingsPressedCornerScale = 0.5f
 const val SettingsPressedWidthRatio = 0.15f
 const val SettingsMorphFadeFraction = 0.25f
+const val HeaderBandFadeScrollPx = 12f
 
 const val AlphaSettingsHeaderControlActive = 0.45f
 const val AlphaSettingsHeaderControlIdle = 0.18f

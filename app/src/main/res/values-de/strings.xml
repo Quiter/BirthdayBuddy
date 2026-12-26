@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">BirthdayBuddy</string>
     <string name="bullet_point">"• "</string>
 
@@ -95,7 +95,7 @@
     <string name="dialog_save">Speichern</string>
     <string name="dialog_time_title">Uhrzeit wählen</string>
     <string name="dialog_rule_duplicate_error">Eine Erinnerung für diese Vorlaufzeit existiert bereits</string>
-    <string name="dialog_rule_range_error">Vorlaufzeit muss zwischen %1$d und %2$d Tagen liegen</string>
+    <string name="dialog_rule_range_error" tools:ignore="PluralsCandidate">Vorlaufzeit muss zwischen %1$d und %2$d Tagen liegen</string>
 
     <plurals name="dialog_rule_unit_days">
         <item quantity="one">Tag vorher</item>
@@ -505,8 +505,10 @@
     <string name="labels_cancel">Abbrechen</string>
     <string name="labels_all_card">Alle Labels</string>
     <string name="labels_all_card_desc">Alle Kontakte mit zugewiesenen Labels</string>
-    <string name="labels_count_contacts_one">1 Kontakt</string>
-    <string name="labels_count_contacts_many">%1$d Kontakte</string>
+    <plurals name="labels_count_contacts">
+        <item quantity="one">%1$d Kontakt</item>
+        <item quantity="other">%1$d Kontakte</item>
+    </plurals>
     <string name="labels_section_hidden">Verborgene Labels</string>
     <string name="labels_section_ignored">Ignorierte Labels</string>
     <string name="settings_search">Einstellungen durchsuchen</string>

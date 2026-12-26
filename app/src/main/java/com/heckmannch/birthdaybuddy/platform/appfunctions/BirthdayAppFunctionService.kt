@@ -34,16 +34,16 @@ import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.util.ContactFilterLogic
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.safeDaysUntilNext
+import com.heckmannch.birthdaybuddy.domain.util.safeNextAge
 import com.heckmannch.birthdaybuddy.platform.appfunctions.model.ContactBirthday
 import com.heckmannch.birthdaybuddy.platform.appfunctions.model.UpcomingBirthday
 import com.heckmannch.birthdaybuddy.util.Clock
 import com.heckmannch.birthdaybuddy.util.IntentExtras
 import com.heckmannch.birthdaybuddy.util.IntentParser
 import com.heckmannch.birthdaybuddy.util.MessengerIntentBuilder
-import com.heckmannch.birthdaybuddy.util.hasYear
 import com.heckmannch.birthdaybuddy.util.isPackageInstalled as isAppPackageInstalled
-import com.heckmannch.birthdaybuddy.util.safeDaysUntilNext
-import com.heckmannch.birthdaybuddy.util.safeNextAge
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first

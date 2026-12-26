@@ -10,7 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
-import com.heckmannch.birthdaybuddy.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.domain.model.MessengerApp
@@ -164,6 +165,18 @@ class ContactActionsTest {
         assertThat(nextStartedActivity).isNotNull()
         assertThat(nextStartedActivity.action).isEqualTo(Intent.ACTION_VIEW)
         assertThat(nextStartedActivity.dataString).isEqualTo("skype:+491701234567?chat")
+    }
+
+    @Test
+    fun `openAppSettings launches application details settings for app package`() {
+        contactActions.openAppSettings()
+
+        val nextStartedActivity = shadowOf(context as Application).nextStartedActivity
+        assertThat(nextStartedActivity).isNotNull()
+        assertThat(nextStartedActivity.action).isEqualTo(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        assertThat(nextStartedActivity.dataString).isEqualTo("package:${context.packageName}")
+        assertThat(nextStartedActivity.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
+            .isEqualTo(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     @Test

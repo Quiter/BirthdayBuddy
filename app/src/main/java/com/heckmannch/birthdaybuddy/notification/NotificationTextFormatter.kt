@@ -5,9 +5,9 @@ import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.EventType
-import com.heckmannch.birthdaybuddy.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.safeNextAge
 import com.heckmannch.birthdaybuddy.util.mergeNames
-import com.heckmannch.birthdaybuddy.util.safeNextAge
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject

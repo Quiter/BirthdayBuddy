@@ -21,8 +21,8 @@ import com.heckmannch.birthdaybuddy.domain.repository.CalendarSyncRepository
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.WidgetUpdater
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import com.heckmannch.birthdaybuddy.util.Clock
-import com.heckmannch.birthdaybuddy.util.hasYear
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -167,7 +167,7 @@ class ContactRepositoryImpl @Inject constructor(
                     // cannot leak to widgets, notifications, or AppFunctions, while preserving
                     // app-owned ContactUserData and LabelConfigEntity in SettingsDatabase.
                     contactDao.refreshContacts(emptyList())
-                    updateWidgetSafely()
+                    widgetUpdater.updateWidgetSafely(TAG)
                     return@withLock
                 }
 
@@ -253,13 +253,7 @@ class ContactRepositoryImpl @Inject constructor(
      * rethrown to preserve structured concurrency.
      */
     private suspend fun notifyWidgetAndCalendar(contacts: List<Contact>) {
-        try {
-            widgetUpdater.updateWidget()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error updating widget after contact sync: ${e.message}", e)
-        }
+        widgetUpdater.updateWidgetSafely(TAG, "Error updating widget after contact sync")
 
         try {
             val currentSettings = settingsRepository.getSettingsImmediate()
@@ -320,7 +314,7 @@ class ContactRepositoryImpl @Inject constructor(
 
     override suspend fun updateLabelConfig(config: LabelConfig): Unit = withContext(ioDispatcher) {
         labelConfigDao.upsertConfig(labelConfigMapper.toEntity(config))
-        updateWidgetSafely()
+        widgetUpdater.updateWidgetSafely(TAG)
     }
 
     override suspend fun updateContactBirthday(
@@ -336,27 +330,11 @@ class ContactRepositoryImpl @Inject constructor(
 
     override suspend fun updateLabelsEnabled(enabled: Boolean) = withContext(ioDispatcher) {
         settingsRepository.updateSettings { it.copy(labelsEnabled = enabled) }
-        updateWidgetSafely()
+        widgetUpdater.updateWidgetSafely(TAG)
     }
 
     override suspend fun updateHideEmptyLabels(hide: Boolean) = withContext(ioDispatcher) {
         settingsRepository.updateSettings { it.copy(hideEmptyLabels = hide) }
-    }
-
-    /**
-     * Triggers a best-effort home screen widget refresh so widget rendering failures cannot
-     * abort or mask already-committed repository updates (such as label configuration changes
-     * or clearing cached contacts on permission revocation).
-     * [CancellationException] is rethrown to preserve structured concurrency.
-     */
-    private suspend fun updateWidgetSafely() {
-        try {
-            widgetUpdater.updateWidget()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error updating widget: ${e.message}", e)
-        }
     }
 
     /**
