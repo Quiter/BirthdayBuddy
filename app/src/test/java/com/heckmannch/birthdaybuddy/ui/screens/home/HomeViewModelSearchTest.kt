@@ -9,7 +9,6 @@ import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
-import com.heckmannch.birthdaybuddy.domain.usecase.GetAvailableLabelsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
@@ -58,7 +57,6 @@ class HomeViewModelSearchTest {
     private val coupleRepository: CoupleRepository = mock()
     private val timeRepository: TimeRepository = mock()
     private val getContactsUseCase = GetContactsUseCase(mainDispatcherRule.testDispatcher)
-    private val getAvailableLabelsUseCase = GetAvailableLabelsUseCase(mainDispatcherRule.testDispatcher)
     private val getCoupleSuggestionUseCase = GetCoupleSuggestionUseCase(coupleRepository)
     private val linkAsCoupleUseCase = LinkAsCoupleUseCase(coupleRepository)
     private val unlinkCoupleUseCase = UnlinkCoupleUseCase(coupleRepository)
@@ -77,7 +75,6 @@ class HomeViewModelSearchTest {
         getContactsUseCase = getContactsUseCase,
         contactUiMapper = ContactUiMapper(),
         coupleSuggestionUiMapper = CoupleSuggestionUiMapper(),
-        getAvailableLabelsUseCase = getAvailableLabelsUseCase,
         getCoupleSuggestionUseCase = getCoupleSuggestionUseCase,
         linkAsCoupleUseCase = linkAsCoupleUseCase,
         unlinkCoupleUseCase = unlinkCoupleUseCase,

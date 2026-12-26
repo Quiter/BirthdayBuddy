@@ -45,7 +45,7 @@
   - `PermissionChecker`: Plattformunabhängige Berechtigungsprüfung.
   - Modelle: `ContactLabels` (Pseudo-Labels), `CoupleSuggestion`, `GiftIdea`, `EventType` (Enum), `MessengerApp` (Enum).
 - **Use Cases (`domain.usecase`)**:
-  - Kontakte & Filter: `GetContactsUseCase`, `GetAvailableLabelsUseCase`, `GetDetectedOtherEventsUseCase`, `GetCategorizedLabelsUseCase`.
+  - Kontakte & Filter: `GetContactsUseCase`, `GetDetectedOtherEventsUseCase`, `GetCategorizedLabelsUseCase`.
   - Benachrichtigungen: `GetPendingNotificationsUseCase`, `SnoozeNotificationUseCase`, `SyncNotificationSchedulingUseCase`, `MarkNotificationAsDoneUseCase`, `DismissNotificationUseCase`, `CleanupOldNotificationsUseCase`.
   - Paar-Verknüpfungen: `GetCoupleSuggestionUseCase`, `LinkAsCoupleUseCase`, `UnlinkCoupleUseCase`, `IgnoreCoupleSuggestionUseCase`.
   - Geschenkideen: `ExportGiftIdeasUseCase`, `ImportGiftIdeasUseCase`.

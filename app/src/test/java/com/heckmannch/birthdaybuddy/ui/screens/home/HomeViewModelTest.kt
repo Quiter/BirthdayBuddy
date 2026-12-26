@@ -12,7 +12,6 @@ import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
-import com.heckmannch.birthdaybuddy.domain.usecase.GetAvailableLabelsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
@@ -79,7 +78,6 @@ class HomeViewModelTest {
     private val getContactsUseCase = GetContactsUseCase(mainDispatcherRule.testDispatcher)
     private val contactUiMapper = ContactUiMapper()
     private val coupleSuggestionUiMapper = CoupleSuggestionUiMapper()
-    private val getAvailableLabelsUseCase = GetAvailableLabelsUseCase(mainDispatcherRule.testDispatcher)
     private val getCoupleSuggestionUseCase = GetCoupleSuggestionUseCase(coupleRepository)
     private val linkAsCoupleUseCase = LinkAsCoupleUseCase(coupleRepository)
     private val unlinkCoupleUseCase = UnlinkCoupleUseCase(coupleRepository)
@@ -105,7 +103,6 @@ class HomeViewModelTest {
 
     private fun createViewModel(
         getContactsUseCase: GetContactsUseCase = this.getContactsUseCase,
-        getAvailableLabelsUseCase: GetAvailableLabelsUseCase = this.getAvailableLabelsUseCase,
         defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     ): HomeViewModel {
         return HomeViewModel(
@@ -115,7 +112,6 @@ class HomeViewModelTest {
             getContactsUseCase = getContactsUseCase,
             contactUiMapper = contactUiMapper,
             coupleSuggestionUiMapper = coupleSuggestionUiMapper,
-            getAvailableLabelsUseCase = getAvailableLabelsUseCase,
             getCoupleSuggestionUseCase = getCoupleSuggestionUseCase,
             linkAsCoupleUseCase = linkAsCoupleUseCase,
             unlinkCoupleUseCase = unlinkCoupleUseCase,
@@ -266,10 +262,8 @@ class HomeViewModelTest {
 
         viewModel = createViewModel()
 
-        // Verify availableLabels contains anniversary and name_day labels
-        val initialLabelsState = viewModel.uiState.first { it.availableLabels.isNotEmpty() }
-        assertThat(initialLabelsState.availableLabels).contains(ContactLabels.LABEL_ANNIVERSARY)
-        assertThat(initialLabelsState.availableLabels).contains(ContactLabels.LABEL_NAME_DAY)
+        // Wait for initial contacts to be emitted
+        viewModel.uiState.first { it.contacts?.size == 2 }
 
         // Select Anniversary label
         viewModel.onIntent(HomeIntent.LabelSelected(ContactLabels.LABEL_ANNIVERSARY))
@@ -281,10 +275,21 @@ class HomeViewModelTest {
                     state.contacts.first().daysUntilNext == 5L
         }
         assertThat(anniversaryState.contacts?.first()?.daysUntilNext).isEqualTo(5)
+
+        // Select Name Day label
+        viewModel.onIntent(HomeIntent.LabelSelected(ContactLabels.LABEL_NAME_DAY))
+
+        val nameDayState = viewModel.uiState.first { state ->
+            state.selectedLabel == ContactLabels.LABEL_NAME_DAY &&
+                    state.contacts?.size == 1 &&
+                    state.contacts.first().fullName == "Name Day Person" &&
+                    state.contacts.first().daysUntilNext == 10L
+        }
+        assertThat(nameDayState.contacts?.first()?.daysUntilNext).isEqualTo(10)
     }
 
     @Test
-    fun whenLabelsDisabled_thenAvailableLabelsIsEmptyAndContactsHaveNoLabels() = runTest {
+    fun whenLabelsDisabled_thenIgnoredContactsRemainVisibleAndHaveNoLabels() = runTest {
         val labelConfigs = listOf(
             LabelConfig("Family", isHiddenFromFilter = false, isIgnored = true)
         )
@@ -306,10 +311,7 @@ class HomeViewModelTest {
         // Wait for UI State to propagate contacts
         val state = viewModel.uiState.first { it.contacts != null }
 
-        // 1. Available labels should be empty because label management is disabled
-        assertThat(state.availableLabels).isEmpty()
-
-        // 2. Mapped contacts should not contain the ignored label in UI, and should not be filtered out (even if marked ignored)
+        // Mapped contacts should not contain the ignored label in UI, and should not be filtered out (even if marked ignored)
         assertThat(state.contacts).hasSize(1)
         assertThat(state.contacts?.first()?.labels).isEmpty()
     }
@@ -905,7 +907,6 @@ class HomeViewModelTest {
 
         viewModel = createViewModel(
             getContactsUseCase = GetContactsUseCase(testDispatcher),
-            getAvailableLabelsUseCase = GetAvailableLabelsUseCase(testDispatcher),
             defaultDispatcher = testDispatcher,
         )
 

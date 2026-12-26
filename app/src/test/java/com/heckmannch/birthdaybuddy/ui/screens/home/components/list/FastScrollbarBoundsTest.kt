@@ -211,7 +211,6 @@ class FastScrollbarBoundsTest {
         val uiState = HomeUiState(
             contacts = testContacts,
             hasContactPermission = true,
-            availableLabels = listOf("Family", "Friends"),
             selectedLabel = null,
         )
 

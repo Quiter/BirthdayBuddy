@@ -10,7 +10,6 @@ import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
-import com.heckmannch.birthdaybuddy.domain.usecase.GetAvailableLabelsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
@@ -56,7 +55,6 @@ class HomeViewModelGiftIdeaTest {
     private val giftIdeaRepository: GiftIdeaRepository = mockk(relaxed = true)
     private val coupleRepository: CoupleRepository = mockk(relaxed = true)
     private val getContactsUseCase: GetContactsUseCase = mockk(relaxed = true)
-    private val getAvailableLabelsUseCase: GetAvailableLabelsUseCase = mockk(relaxed = true)
     private val getCoupleSuggestionUseCase: GetCoupleSuggestionUseCase = mockk(relaxed = true)
     private val linkAsCoupleUseCase: LinkAsCoupleUseCase = mockk(relaxed = true)
     private val unlinkCoupleUseCase: UnlinkCoupleUseCase = mockk(relaxed = true)
@@ -87,9 +85,6 @@ class HomeViewModelGiftIdeaTest {
         every { getContactsUseCase(any(), any(), any(), any()) } returns MutableStateFlow(
             emptyList()
         )
-        every { getAvailableLabelsUseCase(any(), any(), any(), any()) } returns MutableStateFlow(
-            emptyList()
-        )
         every { getCoupleSuggestionUseCase(any()) } returns MutableStateFlow(null)
         every { permissionChecker.hasContactsPermission() } returns true
 
@@ -100,7 +95,6 @@ class HomeViewModelGiftIdeaTest {
             getContactsUseCase = getContactsUseCase,
             contactUiMapper = ContactUiMapper(),
             coupleSuggestionUiMapper = CoupleSuggestionUiMapper(),
-            getAvailableLabelsUseCase = getAvailableLabelsUseCase,
             getCoupleSuggestionUseCase = getCoupleSuggestionUseCase,
             linkAsCoupleUseCase = linkAsCoupleUseCase,
             unlinkCoupleUseCase = unlinkCoupleUseCase,

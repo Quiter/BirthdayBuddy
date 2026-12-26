@@ -11,7 +11,6 @@ import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
-import com.heckmannch.birthdaybuddy.domain.usecase.GetAvailableLabelsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
@@ -99,7 +98,6 @@ class HomeViewModel @Inject constructor(
     getContactsUseCase: GetContactsUseCase,
     private val contactUiMapper: ContactUiMapper,
     private val coupleSuggestionUiMapper: CoupleSuggestionUiMapper,
-    getAvailableLabelsUseCase: GetAvailableLabelsUseCase,
     getCoupleSuggestionUseCase: GetCoupleSuggestionUseCase,
     private val linkAsCoupleUseCase: LinkAsCoupleUseCase,
     private val unlinkCoupleUseCase: UnlinkCoupleUseCase,
@@ -260,17 +258,6 @@ class HomeViewModel @Inject constructor(
     }.flowOn(defaultDispatcher)
 
     /**
-     * Reactive stream of available label names for filter chip presentation.
-     */
-    private val availableLabels: Flow<List<String>> = getAvailableLabelsUseCase(
-        contacts = contactRepository.allContacts,
-        configs = contactRepository.labelConfigs,
-        otherEventsEnabled = contactRepository.otherEventsEnabled,
-        labelsEnabled = contactRepository.labelsEnabled,
-        disabledOtherEventLabels = contactRepository.disabledOtherEventLabels,
-    )
-
-    /**
      * Reactive stream providing the top couple merge suggestion banner when applicable.
      */
     private val coupleSuggestion: Flow<CoupleSuggestionUiModel?> = getCoupleSuggestionUseCase(
@@ -281,17 +268,15 @@ class HomeViewModel @Inject constructor(
 
     /**
      * The consolidated read-only [HomeUiState] stream consumed by the UI layer.
-     * Merges contacts list, filter labels, user input state, and active couple suggestions.
+     * Merges contacts list, user input state, and active couple suggestions.
      */
     val uiState: StateFlow<HomeUiState> = combine(
         uiContacts,
-        availableLabels,
         _userUiState,
         coupleSuggestion
-    ) { contacts, labels, userState, suggestion ->
+    ) { contacts, userState, suggestion ->
         HomeUiState(
             contacts = contacts,
-            availableLabels = labels,
             searchQuery = userState.searchQuery,
             isSearchActive = userState.isSearchActive,
             selectedLabel = userState.selectedLabel,

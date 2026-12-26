@@ -33,7 +33,6 @@ data class DetectedOtherEvent(
  * - Other Events settings screen (`OtherEventsViewModel`)
  * - Calendar settings & calendar synchronization (`CalendarViewModel`, `CalendarSyncRepositoryImpl`)
  * - Label categorization (`GetCategorizedLabelsUseCase`)
- * - Home filter bar (`GetAvailableLabelsUseCase`)
  *
  * Canonical order:
  * 1. [ContactLabels.LABEL_ANNIVERSARY] (if present)

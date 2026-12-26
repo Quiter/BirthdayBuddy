@@ -252,7 +252,6 @@ object PlayStoreSampleData {
 
     val homeUiState = HomeUiState(
         contacts = sampleContacts,
-        availableLabels = listOf("Family", "Friends", "Work", "College", "Running Club"),
         hasContactPermission = true,
     )
 
@@ -260,7 +259,6 @@ object PlayStoreSampleData {
         contacts = listOf(liamAndMaya, marcusVance, emmaWilson),
         searchQuery = "Ma",
         isSearchActive = true,
-        availableLabels = listOf("Family", "Friends", "Work", "College", "Running Club"),
         hasContactPermission = true,
     )
 
