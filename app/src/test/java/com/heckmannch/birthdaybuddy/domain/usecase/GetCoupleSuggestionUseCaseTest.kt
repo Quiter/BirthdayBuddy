@@ -28,7 +28,6 @@ class GetCoupleSuggestionUseCaseTest {
     @Before
     fun setUp() {
         whenever(coupleRepository.potentialCouples).thenReturn(potentialCouplesFlow)
-        whenever(coupleRepository.ignoredCouples).thenReturn(ignoredCouplePairsFlow)
         whenever(coupleRepository.ignoredCouplePairs).thenReturn(ignoredCouplePairsFlow)
         useCase = GetCoupleSuggestionUseCase(coupleRepository)
     }

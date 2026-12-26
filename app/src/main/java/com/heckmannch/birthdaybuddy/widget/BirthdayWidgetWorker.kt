@@ -2,7 +2,6 @@ package com.heckmannch.birthdaybuddy.widget
 
 import android.content.Context
 import android.util.Log
-import androidx.annotation.VisibleForTesting
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
@@ -16,9 +15,6 @@ import com.heckmannch.birthdaybuddy.util.AlarmScheduler
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
-import java.time.Duration
-import java.time.LocalDateTime
-import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
 /**
@@ -102,13 +98,6 @@ class BirthdayWidgetWorker @AssistedInject constructor(
         @JvmStatic
         fun cancelScheduledWork(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-        }
-
-        @VisibleForTesting
-        internal fun calculateDelayUntilMidnight(now: LocalDateTime = LocalDateTime.now()): Long {
-            // We plan for 00:01 AM to ensure the date has actually rolled over.
-            val midnight = LocalDateTime.of(now.toLocalDate().plusDays(1), LocalTime.of(0, 1))
-            return Duration.between(now, midnight).toMillis()
         }
     }
 }

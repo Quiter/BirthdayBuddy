@@ -121,15 +121,6 @@ class CoupleRepositoryImplTest {
     }
 
     @Test
-    fun ignoredCouples_emitsFromSettingsRepository() = runTest {
-        val list = listOf("k1:k2")
-        settingsFlow.value = AppSettings(ignoredCouplePairs = list)
-
-        val result = repository.ignoredCouples.first()
-        assertThat(result).isEqualTo(list)
-    }
-
-    @Test
     fun ignoredCouplePairs_emitsFromSettingsRepository() = runTest {
         val list = listOf("k1:k2")
         settingsFlow.value = AppSettings(ignoredCouplePairs = list)

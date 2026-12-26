@@ -911,7 +911,7 @@ class GiftIdeaRepositoryImplTest {
     }
 
     @Test
-    fun concurrentAddAndRemove_areSerializedByMutex_withoutLostUpdates() = runTest(createTransactionElement()) {
+    fun concurrentAddAndDelete_areSerializedByMutex_withoutLostUpdates() = runTest(createTransactionElement()) {
         // Arrange
         val idea1 = GiftIdea(id = "idea1", text = "Book")
         val idea2 = GiftIdea(id = "idea2", text = "Mug")
@@ -947,13 +947,13 @@ class GiftIdeaRepositoryImplTest {
         }
 
         // Act
-        val removeJob = launch { repository.removeGiftIdea("key1", "idea1") }
+        val deleteJob = launch { repository.deleteGiftIdea("key1", "idea1") }
         firstWriteEntered.await()
 
         val addJob = launch { repository.addGiftIdea("key1", idea3) }
         allowFirstWriteToFinish.complete(Unit)
 
-        removeJob.join()
+        deleteJob.join()
         addJob.join()
 
         // Assert: idea1 removed AND idea3 preserved

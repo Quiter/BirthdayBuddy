@@ -35,20 +35,12 @@ interface GiftIdeaRepository {
     suspend fun addGiftIdea(lookupKey: String, newIdea: GiftIdea)
 
     /**
-     * Removes an existing gift idea from the specified contact or their linked spouse.
+     * Deletes an existing gift idea from the specified contact or their linked spouse.
      *
      * @param lookupKey The lookup key of the contact or spouse associated with the idea.
-     * @param ideaId The unique identifier of the gift idea to remove.
+     * @param ideaId The unique identifier of the gift idea to delete.
      */
-    suspend fun removeGiftIdea(lookupKey: String, ideaId: String)
-
-    /**
-     * Deletes an existing gift idea item. Alias for [removeGiftIdea] for API compatibility.
-     *
-     * @param lookupKey The lookup key of the contact associated with the idea.
-     * @param ideaId The unique identifier of the gift idea to remove.
-     */
-    suspend fun deleteGiftIdea(lookupKey: String, ideaId: String) = removeGiftIdea(lookupKey, ideaId)
+    suspend fun deleteGiftIdea(lookupKey: String, ideaId: String)
 
     /**
      * Toggles the checked/purchased state of an existing gift idea.

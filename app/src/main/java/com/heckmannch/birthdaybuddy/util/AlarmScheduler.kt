@@ -250,18 +250,6 @@ class AlarmScheduler @Inject constructor(
         }
     }
 
-    /**
-     * Reschedules all background alarms (notification and widget update).
-     *
-     * Typically invoked after device reboot (`BOOT_COMPLETED`), application updates (`MY_PACKAGE_REPLACED`),
-     * timezone changes (`TIMEZONE_CHANGED`), or manual time adjustments (`TIME_SET`, `DATE_CHANGED`).
-     * Main-safe operation executed on [ioDispatcher].
-     */
-    suspend fun rescheduleAllAlarms(): Unit = withContext(ioDispatcher) {
-        rescheduleNotificationAlarm()
-        scheduleNextWidgetUpdateAlarm()
-    }
-
     private fun setAlarm(
         alarmManager: AlarmManager,
         triggerAtMillis: Long,

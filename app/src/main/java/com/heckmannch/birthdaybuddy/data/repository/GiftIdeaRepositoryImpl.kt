@@ -116,7 +116,7 @@ class GiftIdeaRepositoryImpl @Inject constructor(
             }
         }
 
-    override suspend fun removeGiftIdea(lookupKey: String, ideaId: String) =
+    override suspend fun deleteGiftIdea(lookupKey: String, ideaId: String) =
         withContext(ioDispatcher) {
             giftIdeaMutex.withLock {
                 val (targetKey, targetContact) = resolveContactForGiftIdea(lookupKey, ideaId)
@@ -126,9 +126,6 @@ class GiftIdeaRepositoryImpl @Inject constructor(
                 updateGiftIdeas(targetKey, updatedIdeas)
             }
         }
-
-    override suspend fun deleteGiftIdea(lookupKey: String, ideaId: String) =
-        removeGiftIdea(lookupKey, ideaId)
 
     override suspend fun toggleGiftIdea(lookupKey: String, idea: GiftIdea, isChecked: Boolean) =
         withContext(ioDispatcher) {

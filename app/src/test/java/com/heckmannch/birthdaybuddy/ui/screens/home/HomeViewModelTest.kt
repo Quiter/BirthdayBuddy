@@ -99,7 +99,6 @@ class HomeViewModelTest {
         whenever(contactRepository.labelsEnabled).doReturn(MutableStateFlow(true))
         whenever(contactRepository.contactChanges).doReturn(emptyFlow())
         whenever(coupleRepository.potentialCouples).doReturn(MutableStateFlow(emptyList()))
-        whenever(coupleRepository.ignoredCouples).doReturn(MutableStateFlow(emptyList()))
         whenever(coupleRepository.ignoredCouplePairs).doReturn(MutableStateFlow(emptyList()))
         whenever(permissionChecker.hasContactsPermission()).doReturn(true)
     }

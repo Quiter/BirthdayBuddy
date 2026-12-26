@@ -15,14 +15,10 @@ interface CoupleRepository {
     val potentialCouples: Flow<List<CoupleSuggestion>>
 
     /**
-     * Reactive stream of contact lookup key pairs that have been ignored by the user.
+     * Reactive stream of canonical contact lookup key pairs (`"key1:key2"`) whose couple
+     * suggestions have been ignored by the user.
      */
-    val ignoredCouples: Flow<List<String>>
-
-    /**
-     * Alias for [ignoredCouples] maintaining compatibility with existing consumers.
-     */
-    val ignoredCouplePairs: Flow<List<String>> get() = ignoredCouples
+    val ignoredCouplePairs: Flow<List<String>>
 
     /**
      * Links two independent contacts as a married couple across persistent storage and caches.
@@ -45,16 +41,7 @@ interface CoupleRepository {
      * @param lookupKey1 The lookup key of the first contact in the suggested pair.
      * @param lookupKey2 The lookup key of the second contact in the suggested pair.
      */
-    suspend fun ignoreSuggestion(lookupKey1: String, lookupKey2: String)
-
-    /**
-     * Alias for [ignoreSuggestion] maintaining backwards compatibility.
-     *
-     * @param lookupKey1 The lookup key of the first contact in the suggested pair.
-     * @param lookupKey2 The lookup key of the second contact in the suggested pair.
-     */
-    suspend fun ignoreCoupleSuggestion(lookupKey1: String, lookupKey2: String) =
-        ignoreSuggestion(lookupKey1, lookupKey2)
+    suspend fun ignoreCoupleSuggestion(lookupKey1: String, lookupKey2: String)
 
     /**
      * Clears all previously ignored couple suggestions, resetting them to be shown again.

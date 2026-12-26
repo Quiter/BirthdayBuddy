@@ -368,23 +368,6 @@ class AlarmSchedulerTest {
     }
 
     @Test
-    fun `rescheduleAllAlarms - reschedules both notification and widget update alarms`() = runTest {
-        val rules = listOf(NotificationRule(daysBefore = 0, hour = 9, minute = 0))
-        coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(notificationsEnabled = true)
-        coEvery { notificationRepository.getAllRulesImmediate() } returns rules
-
-        scheduler.rescheduleAllAlarms()
-
-        verify(atLeast = 2) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                any(),
-                any<PendingIntent>(),
-            )
-        }
-    }
-
-    @Test
     fun `scheduleNextNotificationAlarm - single-arg overload uses injected clock and zone`() {
         val zone = ZoneId.of("America/New_York")
         clock.currentZoned = ZonedDateTime.of(2026, 9, 7, 10, 0, 0, 0, zone)
@@ -394,25 +377,6 @@ class AlarmSchedulerTest {
         val result = scheduler.scheduleNextNotificationAlarm(rules)
 
         assertThat(result).isEqualTo(expectedMillis)
-    }
-
-    @Test
-    fun `rescheduleAllAlarms - no placed widgets - schedules notification alarm and cancels widget alarm`() = runTest {
-        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf()
-        val rules = listOf(NotificationRule(daysBefore = 0, hour = 9, minute = 0))
-        coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(notificationsEnabled = true)
-        coEvery { notificationRepository.getAllRulesImmediate() } returns rules
-
-        scheduler.rescheduleAllAlarms()
-
-        verify(exactly = 1) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                any(),
-                any<PendingIntent>(),
-            )
-        }
-        verify(exactly = 1) { alarmManager.cancel(any<PendingIntent>()) }
     }
 
     @Test

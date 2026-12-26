@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
 /**
- * Evaluates potential couples and ignored couples configurations, producing a single,
+ * Evaluates potential couples and ignored couple pairs, producing a single,
  * active couple suggestion for display on the home screen when the anniversary filter is selected.
  *
  * Design decision: Returns the clean domain model [CoupleSuggestion] instead of the UI model
@@ -22,7 +22,7 @@ class GetCoupleSuggestionUseCase @Inject constructor(
 ) {
     operator fun invoke(selectedLabel: Flow<String?>): Flow<CoupleSuggestion?> = combine(
         coupleRepository.potentialCouples,
-        coupleRepository.ignoredCouples,
+        coupleRepository.ignoredCouplePairs,
         selectedLabel
     ) { potentials, ignoredPairs, label ->
         if (label != ContactLabels.LABEL_ANNIVERSARY || potentials.isEmpty()) return@combine null

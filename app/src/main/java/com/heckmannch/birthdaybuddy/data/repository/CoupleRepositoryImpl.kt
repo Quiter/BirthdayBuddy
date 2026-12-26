@@ -75,7 +75,7 @@ class CoupleRepositoryImpl @Inject constructor(
         .flowOn(defaultDispatcher)
         .distinctUntilChanged()
 
-    override val ignoredCouples: Flow<List<String>> = settingsRepository.settings
+    override val ignoredCouplePairs: Flow<List<String>> = settingsRepository.settings
         .map { it.ignoredCouplePairs }
         .distinctUntilChanged()
 
@@ -238,7 +238,7 @@ class CoupleRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun ignoreSuggestion(lookupKey1: String, lookupKey2: String) {
+    override suspend fun ignoreCoupleSuggestion(lookupKey1: String, lookupKey2: String) {
         withContext(ioDispatcher) {
             val pairKey =
                 if (lookupKey1 < lookupKey2) "$lookupKey1:$lookupKey2" else "$lookupKey2:$lookupKey1"
