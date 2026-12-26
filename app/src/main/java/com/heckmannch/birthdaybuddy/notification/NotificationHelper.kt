@@ -24,6 +24,12 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Builds, posts, and synchronizes birthday and event notifications via Android's [NotificationManager].
+ *
+ * Manages channel creation, per-notification disjoint [PendingIntent] request codes, persistent
+ * notification flags, and the shared [GROUP_KEY_BIRTHDAY_EVENTS] group summary ([SUMMARY_NOTIFICATION_ID]).
+ */
 @Singleton
 class NotificationHelper @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -52,8 +58,11 @@ class NotificationHelper @Inject constructor(
      * (`notificationId * 10 + OFFSET_*`) so content, action, and delete intents never collide across IDs.
      *
      * Every posted notification is assigned to [GROUP_KEY_BIRTHDAY_EVENTS] with a deterministic sort key.
-     * When two or more notifications are active simultaneously, an expandable `InboxStyle` group summary
-     * ([SUMMARY_NOTIFICATION_ID]) is automatically published so all concurrent events remain clearly visible.
+     * When two or more child notifications are active simultaneously, an expandable `InboxStyle` group
+     * summary ([SUMMARY_NOTIFICATION_ID]) is published so all concurrent events remain clearly visible.
+     * Once active, the summary is kept updated (even down to a single remaining child) and is only
+     * cancelled when zero children remain, avoiding the Android platform quirk where
+     * `NotificationManager.cancel(SUMMARY_NOTIFICATION_ID)` cascades to all remaining group children.
      *
      * @return `true` if [NotificationManager.notify] was invoked, or `false` if the
      * [NotificationManager] service is unavailable or system notifications are disabled.
@@ -213,6 +222,13 @@ class NotificationHelper @Inject constructor(
     /**
      * Synchronizes or cancels the group summary notification after an individual event notification
      * was cancelled (e.g., via Done or Snooze actions).
+     *
+     * While at least one child notification remains active (including the 2 → 1 transition), an
+     * already-active summary is updated in place rather than cancelled. Cancelling
+     * [SUMMARY_NOTIFICATION_ID] is intentionally deferred until zero children remain because
+     * `NotificationManager.cancel(SUMMARY_NOTIFICATION_ID)` cascades in Android's
+     * `NotificationManagerService` (`cancelGroupChildrenLocked` for `FLAG_GROUP_SUMMARY`) and would
+     * silently remove the last remaining child notification as well.
      */
     fun syncGroupSummaryAfterCancel(cancelledNotificationId: Int) {
         val notificationManager = context.getSystemService<NotificationManager>() ?: return
@@ -224,10 +240,26 @@ class NotificationHelper @Inject constructor(
     }
 
     /**
-     * Maintains the [SUMMARY_NOTIFICATION_ID] `InboxStyle` summary whenever two or more child
-     * notifications in [GROUP_KEY_BIRTHDAY_EVENTS] are active, and removes the summary once fewer
-     * than two children remain.
+     * Maintains the [SUMMARY_NOTIFICATION_ID] `InboxStyle` group summary for
+     * [GROUP_KEY_BIRTHDAY_EVENTS] across posting and cancellation transitions:
+     * - `remainingChildCount == 0`: cancels [SUMMARY_NOTIFICATION_ID] if active so no orphaned
+     *   summary stays behind.
+     * - `remainingChildCount == 1` and no summary is currently active: returns without posting a
+     *   summary so a single standalone notification is not unnecessarily wrapped.
+     * - `remainingChildCount == 1` and a summary IS active (2 → 1 transition): updates
+     *   [SUMMARY_NOTIFICATION_ID] in place with the single remaining child instead of cancelling it.
+     * - `remainingChildCount >= 2`: posts or updates [SUMMARY_NOTIFICATION_ID] with all active
+     *   children.
      *
+     * **Android API Quirk:** Calling `NotificationManager.cancel(SUMMARY_NOTIFICATION_ID)` on a
+     * notification carrying [Notification.FLAG_GROUP_SUMMARY] triggers
+     * `NotificationManagerService.cancelGroupChildrenLocked`, which cascade-cancels every remaining
+     * child notification in [GROUP_KEY_BIRTHDAY_EVENTS] (including ongoing/persistent ones, without
+     * firing their `deleteIntent`). Therefore, cancelling the summary is strictly restricted to
+     * `remainingChildCount == 0 && hasActiveSummary`.
+     *
+     * Remaining child count is tracked via a dedicated ID set ([activeChildIds]) independently of
+     * displayable titles so a child with a blank title is never miscounted as zero children.
      * Explicitly incorporates [justPostedId]/[justPostedTitle] and excludes [justCancelledId] so
      * asynchronous Binder IPC latency in [NotificationManager.getActiveNotifications] cannot cause
      * a missing or stale summary.
@@ -244,6 +276,7 @@ class NotificationHelper @Inject constructor(
             .orEmpty()
 
         val hasActiveSummary = activeNotifications.any { it.id == SUMMARY_NOTIFICATION_ID }
+        val activeChildIds = LinkedHashSet<Int>()
         val childEntries = LinkedHashMap<Int, String>()
         var anyOngoingChild = false
 
@@ -256,6 +289,7 @@ class NotificationHelper @Inject constructor(
             }
             .sortedBy { it.notification.sortKey ?: it.id.toString().padStart(8, '0') }
             .forEach { sbn ->
+                activeChildIds.add(sbn.id)
                 val childTitle = sbn.notification.extras
                     ?.getCharSequence(Notification.EXTRA_TITLE)
                     ?.toString()
@@ -268,22 +302,30 @@ class NotificationHelper @Inject constructor(
                 }
             }
 
-        if (justPostedId != null && justPostedId != SUMMARY_NOTIFICATION_ID && !justPostedTitle.isNullOrBlank()) {
-            childEntries[justPostedId] = justPostedTitle
+        if (justPostedId != null && justPostedId != SUMMARY_NOTIFICATION_ID) {
+            activeChildIds.add(justPostedId)
+            if (!justPostedTitle.isNullOrBlank()) {
+                childEntries[justPostedId] = justPostedTitle
+            }
         }
 
-        if (childEntries.size < 2) {
+        val remainingChildCount = activeChildIds.size
+        if (remainingChildCount == 0) {
             if (hasActiveSummary) {
                 notificationManager.cancel(SUMMARY_NOTIFICATION_ID)
             }
             return
         }
 
+        if (remainingChildCount == 1 && !hasActiveSummary) {
+            return
+        }
+
         val summaryOngoing = isPersistent ?: anyOngoingChild
         val summaryTitle = context.resources.getQuantityString(
             R.plurals.notif_group_summary_title,
-            childEntries.size,
-            childEntries.size,
+            remainingChildCount,
+            remainingChildCount,
         )
         val inboxStyle = NotificationCompat.InboxStyle().setBigContentTitle(summaryTitle)
         childEntries.values.forEach { line -> inboxStyle.addLine(line) }

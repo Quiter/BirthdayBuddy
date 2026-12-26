@@ -10,6 +10,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
+import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.data.local.AppDatabase
 import com.heckmannch.birthdaybuddy.data.local.NotificationRuleDao
 import com.heckmannch.birthdaybuddy.data.local.NotificationRuleEntity
@@ -364,7 +365,7 @@ class NotificationMultiEventIntegrationTest {
     }
 
     @Test
-    fun completingOneOfTwoNotifications_keepsSecondActiveAndCancelsGroupSummary() = runTest {
+    fun completingTwoNotificationsSequentially_updatesSummaryAtOneAndCancelsAtZero() = runTest {
         val contacts = listOf(
             Contact(
                 contactId = "1",
@@ -384,16 +385,37 @@ class NotificationMultiEventIntegrationTest {
         createWorker().doWork()
         assertThat(notificationManager.activeNotifications).hasLength(3) // 2 children + 1 summary
 
-        // Simulate user tapping "Done" on the first notification
+        // Step 2 -> 1: Simulate user tapping "Done" on the first notification.
+        // Summary must stay active and updated (not cancelled) so real Android does not cascade-cancel child 2.
         notificationManager.cancel(1)
         notificationHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 1)
 
-        val remaining = notificationManager.activeNotifications.toList()
-        assertThat(remaining).hasSize(1)
-        assertThat(remaining.single().id).isEqualTo(2)
-        assertThat(
-            remaining.single().notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
-        ).contains("Second Person")
+        val remainingAfterFirst = notificationManager.activeNotifications.toList()
+        assertThat(remainingAfterFirst.map { it.id })
+            .containsExactly(2, NotificationHelper.SUMMARY_NOTIFICATION_ID)
+
+        val remainingChild = remainingAfterFirst.first { it.id == 2 }.notification
+        assertThat(remainingChild.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            .contains("Second Person")
+
+        val updatedSummary = remainingAfterFirst
+            .first { it.id == NotificationHelper.SUMMARY_NOTIFICATION_ID }.notification
+        assertThat(updatedSummary.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            .isEqualTo(context.resources.getQuantityString(R.plurals.notif_group_summary_title, 1, 1))
+        val updatedSummaryLines = updatedSummary.extras
+            .getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { it.toString() }
+            .orEmpty()
+        assertThat(updatedSummaryLines).hasSize(1)
+        assertThat(updatedSummaryLines.single()).contains("Second Person")
+        assertThat((updatedSummary.flags and Notification.FLAG_ONGOING_EVENT) != 0).isTrue()
+        assertThat((updatedSummary.flags and Notification.FLAG_AUTO_CANCEL) != 0).isFalse()
+
+        // Step 1 -> 0: Completing the second notification cancels the group summary as well.
+        notificationManager.cancel(2)
+        notificationHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 2)
+
+        assertThat(notificationManager.activeNotifications).isEmpty()
     }
 
     @Test

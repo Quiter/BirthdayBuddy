@@ -691,10 +691,148 @@ class NotificationHelperTest {
         assertThat(lines.any { it.contains("Alice") }).isTrue()
         assertThat(lines.any { it.contains("Bob") }).isTrue()
 
-        // Cancelling one notification must remove the summary so the single remaining child stands alone
+        // Cancelling one of two notifications must keep the summary updated with 1 entry rather
+        // than cancelling it (Android's NotificationManager.cancel(SUMMARY_ID) cascades to children).
         realNotificationManager.cancel(1)
         realHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 1)
-        assertThat(realNotificationManager.activeNotifications.map { it.id }).containsExactly(2)
+        val activeAfterOneCancelled = realNotificationManager.activeNotifications.toList()
+        assertThat(activeAfterOneCancelled.map { it.id })
+            .containsExactly(2, NotificationHelper.SUMMARY_NOTIFICATION_ID)
+        val updatedSummary = activeAfterOneCancelled.first {
+            it.id == NotificationHelper.SUMMARY_NOTIFICATION_ID
+        }.notification
+        val expectedOneTitle = baseContext.resources.getQuantityString(
+            R.plurals.notif_group_summary_title,
+            1,
+            1,
+        )
+        assertThat(updatedSummary.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            .isEqualTo(expectedOneTitle)
+        val updatedLines = updatedSummary.extras
+            .getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { it.toString() }
+            .orEmpty()
+        assertThat(updatedLines).hasSize(1)
+        assertThat(updatedLines.single()).contains("Bob")
+        assertThat((updatedSummary.flags and Notification.FLAG_ONGOING_EVENT) != 0).isFalse()
+        assertThat((updatedSummary.flags and Notification.FLAG_AUTO_CANCEL) != 0).isTrue()
+
+        // Cancelling the final child (1 -> 0) must cancel the group summary so no orphan remains
+        realNotificationManager.cancel(2)
+        realHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 2)
+        assertThat(realNotificationManager.activeNotifications).isEmpty()
+        realNotificationManager.cancelAll()
+    }
+
+    @Test
+    fun showBirthdayNotification_threeToZeroTransitions_keepsSummaryUpdatedUntilLastChildCancelled() = runTest {
+        settingsFlow.value = AppSettings(notificationsEnabled = true, persistentNotifications = true)
+        val realNotificationManager = baseContext.getSystemService(NotificationManager::class.java)
+        realNotificationManager.cancelAll()
+        val realHelper = NotificationHelper(
+            context = baseContext,
+            notificationRepository = notificationRepository,
+            settingsRepository = settingsRepository,
+            notificationTextFormatter = NotificationTextFormatter(baseContext),
+        )
+        val today = LocalDate.of(2026, 5, 15)
+        val alice = Contact("1", "key1", "Alice", birthday = LocalDate.of(1990, 5, 15))
+        val bob = Contact("2", "key2", "Bob", birthday = LocalDate.of(1991, 5, 15))
+        val charlie = Contact("3", "key3", "Charlie", birthday = LocalDate.of(1992, 5, 15))
+
+        // 0 -> 1: no summary yet
+        realHelper.showBirthdayNotification(listOf(alice), daysBefore = 0, pendingId = 1, today = today)
+        assertThat(realNotificationManager.activeNotifications.map { it.id }).containsExactly(1)
+
+        // 1 -> 2 -> 3: summary created and updated to 3 entries
+        realHelper.showBirthdayNotification(listOf(bob), daysBefore = 0, pendingId = 2, today = today)
+        realHelper.showBirthdayNotification(listOf(charlie), daysBefore = 0, pendingId = 3, today = today)
+        assertThat(realNotificationManager.activeNotifications.map { it.id })
+            .containsExactly(1, 2, 3, NotificationHelper.SUMMARY_NOTIFICATION_ID)
+        val summaryAtThree = realNotificationManager.activeNotifications
+            .first { it.id == NotificationHelper.SUMMARY_NOTIFICATION_ID }.notification
+        assertThat(summaryAtThree.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            .isEqualTo(baseContext.resources.getQuantityString(R.plurals.notif_group_summary_title, 3, 3))
+        assertThat(summaryAtThree.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)).hasLength(3)
+
+        // 3 -> 2: summary updated to 2 entries (Bob, Charlie)
+        realNotificationManager.cancel(1)
+        realHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 1)
+        assertThat(realNotificationManager.activeNotifications.map { it.id })
+            .containsExactly(2, 3, NotificationHelper.SUMMARY_NOTIFICATION_ID)
+        val summaryAtTwo = realNotificationManager.activeNotifications
+            .first { it.id == NotificationHelper.SUMMARY_NOTIFICATION_ID }.notification
+        assertThat(summaryAtTwo.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            .isEqualTo(baseContext.resources.getQuantityString(R.plurals.notif_group_summary_title, 2, 2))
+        val linesAtTwo = summaryAtTwo.extras
+            .getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { it.toString() }
+            .orEmpty()
+        assertThat(linesAtTwo).hasSize(2)
+        assertThat(linesAtTwo.any { it.contains("Bob") }).isTrue()
+        assertThat(linesAtTwo.any { it.contains("Charlie") }).isTrue()
+
+        // 2 -> 1: summary MUST NOT be cancelled; updated to 1 entry (Charlie) with ongoing flag preserved
+        realNotificationManager.cancel(2)
+        realHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 2)
+        assertThat(realNotificationManager.activeNotifications.map { it.id })
+            .containsExactly(3, NotificationHelper.SUMMARY_NOTIFICATION_ID)
+        val summaryAtOne = realNotificationManager.activeNotifications
+            .first { it.id == NotificationHelper.SUMMARY_NOTIFICATION_ID }.notification
+        assertThat(summaryAtOne.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            .isEqualTo(baseContext.resources.getQuantityString(R.plurals.notif_group_summary_title, 1, 1))
+        val linesAtOne = summaryAtOne.extras
+            .getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { it.toString() }
+            .orEmpty()
+        assertThat(linesAtOne).hasSize(1)
+        assertThat(linesAtOne.single()).contains("Charlie")
+        assertThat((summaryAtOne.flags and Notification.FLAG_ONGOING_EVENT) != 0).isTrue()
+        assertThat((summaryAtOne.flags and Notification.FLAG_AUTO_CANCEL) != 0).isFalse()
+
+        // 1 -> 0: summary is cancelled now that zero children remain
+        realNotificationManager.cancel(3)
+        realHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 3)
+        assertThat(realNotificationManager.activeNotifications).isEmpty()
+        realNotificationManager.cancelAll()
+    }
+
+    @Test
+    fun syncGroupSummaryAfterCancel_remainingChildWithBlankTitle_doesNotCancelSummary() = runTest {
+        val realNotificationManager = baseContext.getSystemService(NotificationManager::class.java)
+        realNotificationManager.cancelAll()
+        val realHelper = NotificationHelper(
+            context = baseContext,
+            notificationRepository = notificationRepository,
+            settingsRepository = settingsRepository,
+            notificationTextFormatter = NotificationTextFormatter(baseContext),
+        )
+        val today = LocalDate.of(2026, 5, 15)
+        val alice = Contact("1", "key1", "Alice", birthday = LocalDate.of(1990, 5, 15))
+        val bob = Contact("2", "key2", "Bob", birthday = LocalDate.of(1991, 5, 15))
+
+        // Post two notifications so the group summary becomes active
+        realHelper.showBirthdayNotification(listOf(alice), daysBefore = 0, pendingId = 1, today = today)
+        realHelper.showBirthdayNotification(listOf(bob), daysBefore = 0, pendingId = 2, today = today)
+
+        // Replace child 2 with a notification in the same group that has a blank title
+        val blankTitleChild = NotificationCompat.Builder(baseContext, NotificationHelper.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("")
+            .setGroup(NotificationHelper.GROUP_KEY_BIRTHDAY_EVENTS)
+            .build()
+        realNotificationManager.notify(2, blankTitleChild)
+
+        // Cancel child 1: remainingChildCount must still be 1 so summary is NOT cancelled
+        realNotificationManager.cancel(1)
+        realHelper.syncGroupSummaryAfterCancel(cancelledNotificationId = 1)
+
+        assertThat(realNotificationManager.activeNotifications.map { it.id })
+            .containsExactly(2, NotificationHelper.SUMMARY_NOTIFICATION_ID)
+        val summary = realNotificationManager.activeNotifications
+            .first { it.id == NotificationHelper.SUMMARY_NOTIFICATION_ID }.notification
+        assertThat(summary.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+            .isEqualTo(baseContext.resources.getQuantityString(R.plurals.notif_group_summary_title, 1, 1))
         realNotificationManager.cancelAll()
     }
 }
