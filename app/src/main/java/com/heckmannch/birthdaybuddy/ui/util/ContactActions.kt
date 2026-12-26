@@ -9,7 +9,6 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
-import androidx.core.app.ActivityCompat
 import androidx.core.net.toUri
 import com.heckmannch.birthdaybuddy.domain.model.MessengerApp
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
@@ -17,6 +16,7 @@ import com.heckmannch.birthdaybuddy.domain.util.PhoneNumberNormalizer
 import com.heckmannch.birthdaybuddy.util.MessengerIntentBuilder
 import com.heckmannch.birthdaybuddy.util.findActivity
 import com.heckmannch.birthdaybuddy.util.openAppSettings
+import com.heckmannch.birthdaybuddy.util.shouldShowRationale
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -219,10 +219,7 @@ class ContactActions @Inject constructor(
     ) {
         val activity = context.findActivity()
         val shouldShowRationale = activity?.let {
-            ActivityCompat.shouldShowRequestPermissionRationale(
-                it,
-                Manifest.permission.READ_CONTACTS
-            )
+            it.shouldShowRationale(Manifest.permission.READ_CONTACTS)
         } ?: false
 
         if (shouldShowRationale || !hasAttemptedBefore) {

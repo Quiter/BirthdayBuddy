@@ -1,5 +1,7 @@
 package com.heckmannch.birthdaybuddy.ui.util
 
+import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -7,12 +9,23 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.provider.Settings
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.domain.model.MessengerApp
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
+import com.heckmannch.birthdaybuddy.util.shouldShowRationale
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkAll
+import io.mockk.verify
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -35,6 +48,24 @@ class ContactActionsTest {
         context = context,
         deviceRegionProvider = testRegionProvider,
     )
+
+    @After
+    fun tearDown() {
+        unmockkAll()
+    }
+
+    private class RecordingPermissionsLauncher : ActivityResultLauncher<Array<String>>() {
+        val launches = mutableListOf<Array<String>>()
+
+        override fun launch(input: Array<String>, options: ActivityOptionsCompat?) {
+            launches.add(input)
+        }
+
+        override fun unregister() = Unit
+
+        override val contract: ActivityResultContract<Array<String>, *>
+            get() = ActivityResultContracts.RequestMultiplePermissions()
+    }
 
     private fun installPackage(packageName: String) {
         val packageInfo = PackageInfo().apply { this.packageName = packageName }
@@ -188,5 +219,76 @@ class ContactActionsTest {
         assertThat(nextStartedActivity).isNotNull()
         assertThat(nextStartedActivity.action).isEqualTo(Intent.ACTION_DIAL)
         assertThat(nextStartedActivity.dataString).isEqualTo("tel:+491701234567")
+    }
+
+    @Test
+    fun `requestContactPermissions launches permission request and marks attempted on first attempt`() {
+        val launcher = RecordingPermissionsLauncher()
+        var attemptedCalls = 0
+
+        contactActions.requestContactPermissions(
+            launcher = launcher,
+            hasAttemptedBefore = false,
+            onSetAttempted = { attemptedCalls++ },
+        )
+
+        assertThat(launcher.launches).hasSize(1)
+        assertThat(launcher.launches.single().toList()).containsExactly(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.WRITE_CONTACTS,
+        ).inOrder()
+        assertThat(attemptedCalls).isEqualTo(1)
+        assertThat(shadowOf(context as Application).nextStartedActivity).isNull()
+    }
+
+    @Test
+    fun `requestContactPermissions delegates to Activity shouldShowRationale and launches request when true`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        mockkStatic("com.heckmannch.birthdaybuddy.util.PermissionHelperKt")
+        every { activity.shouldShowRationale(Manifest.permission.READ_CONTACTS) } returns true
+
+        val actions = ContactActions(context = activity, deviceRegionProvider = testRegionProvider)
+        val launcher = RecordingPermissionsLauncher()
+        var attemptedCalls = 0
+
+        actions.requestContactPermissions(
+            launcher = launcher,
+            hasAttemptedBefore = true,
+            onSetAttempted = { attemptedCalls++ },
+        )
+
+        verify(exactly = 1) { activity.shouldShowRationale(Manifest.permission.READ_CONTACTS) }
+        assertThat(launcher.launches).hasSize(1)
+        assertThat(launcher.launches.single().toList()).containsExactly(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.WRITE_CONTACTS,
+        ).inOrder()
+        assertThat(attemptedCalls).isEqualTo(1)
+        assertThat(shadowOf(activity).nextStartedActivity).isNull()
+    }
+
+    @Test
+    fun `requestContactPermissions opens app settings when already attempted and shouldShowRationale is false`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        mockkStatic("com.heckmannch.birthdaybuddy.util.PermissionHelperKt")
+        every { activity.shouldShowRationale(Manifest.permission.READ_CONTACTS) } returns false
+
+        val actions = ContactActions(context = activity, deviceRegionProvider = testRegionProvider)
+        val launcher = RecordingPermissionsLauncher()
+        var attemptedCalls = 0
+
+        actions.requestContactPermissions(
+            launcher = launcher,
+            hasAttemptedBefore = true,
+            onSetAttempted = { attemptedCalls++ },
+        )
+
+        verify(exactly = 1) { activity.shouldShowRationale(Manifest.permission.READ_CONTACTS) }
+        assertThat(launcher.launches).isEmpty()
+        assertThat(attemptedCalls).isEqualTo(0)
+        val started = shadowOf(activity).nextStartedActivity
+        assertThat(started).isNotNull()
+        assertThat(started.action).isEqualTo(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        assertThat(started.dataString).isEqualTo("package:${activity.packageName}")
     }
 }
