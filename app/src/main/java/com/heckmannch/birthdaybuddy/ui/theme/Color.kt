@@ -3,7 +3,9 @@ package com.heckmannch.birthdaybuddy.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.heckmannch.birthdaybuddy.ui.util.requiresLightContent
 
 // Action / Brand Colors
 val PixelBlue = Color(0xFF1A73E8)
@@ -43,6 +45,59 @@ val BirthdaySilverGradient = listOf(BirthdaySilver, BirthdaySilverMid, BirthdayS
 val BirthdaySilverLightGradient = listOf(BirthdaySilverLightStart, BirthdaySilverLightMid, BirthdaySilverLightEnd)
 val BirthdayKidGradient = KidColors
 
+// Anniversary Colors (Rose / Red palette tuned for WCAG 2.1 AA contrast on Light & Dark cards)
+val AnniversarySubtleLightStart = Color(0xFFF7C6D5)
+val AnniversarySubtleLightEnd = Color(0xFFFCE4EC)
+val AnniversarySubtleDarkStart = Color(0xFF562436)
+val AnniversarySubtleDarkEnd = Color(0xFF3B1A27)
+
+val AnniversaryTodayLightStart = Color(0xFFE57388)
+val AnniversaryTodayLightMid = Color(0xFFF06292)
+val AnniversaryTodayLightEnd = Color(0xFFF48FB1)
+val AnniversaryTodayDarkStart = Color(0xFFC2185B)
+val AnniversaryTodayDarkMid = Color(0xFFAD1457)
+val AnniversaryTodayDarkEnd = Color(0xFF880E4F)
+
+val AnniversaryAccentLight = Color(0xFFC2185B)
+val AnniversaryAccentDark = Color(0xFFF48FB1)
+
+val AnniversarySubtleLightGradient = listOf(AnniversarySubtleLightStart, AnniversarySubtleLightEnd)
+val AnniversarySubtleDarkGradient = listOf(AnniversarySubtleDarkStart, AnniversarySubtleDarkEnd)
+val AnniversaryTodayLightGradient = listOf(
+    AnniversaryTodayLightStart,
+    AnniversaryTodayLightMid,
+    AnniversaryTodayLightEnd
+)
+val AnniversaryTodayDarkGradient = listOf(
+    AnniversaryTodayDarkStart,
+    AnniversaryTodayDarkMid,
+    AnniversaryTodayDarkEnd
+)
+val AnniversaryConfettiColors = listOf(
+    AnniversaryTodayDarkStart,
+    AnniversaryTodayLightMid,
+    AnniversaryTodayLightEnd,
+    Color.White
+)
+
+// Theme-adaptive blend factors for Name Day cards
+private const val NameDaySubtleLightStartMix = 0.13f
+private const val NameDaySubtleLightEndMix = 0.07f
+private const val NameDayTodayLightStartMix = 0.30f
+private const val NameDayTodayLightMidMix = 0.24f
+private const val NameDayTodayLightEndMix = 0.18f
+
+private const val NameDaySubtleDarkContainerStartMix = 0.55f
+private const val NameDaySubtleDarkContainerEndMix = 0.35f
+private const val NameDayTodayDarkContainerMidSurfaceMix = 0.18f
+private const val NameDayTodayDarkContainerEndSurfaceMix = 0.30f
+
+private const val NameDaySubtleDarkFallbackStartMix = 0.18f
+private const val NameDaySubtleDarkFallbackEndMix = 0.12f
+private const val NameDayTodayDarkFallbackStartMix = 0.34f
+private const val NameDayTodayDarkFallbackMidMix = 0.28f
+private const val NameDayTodayDarkFallbackEndMix = 0.22f
+
 // Label Card Status Colors (Light & Dark tuned for WCAG contrast with GlassCardStyle)
 val LabelIgnoredLightStart = Color(0xFFFFB4AB)
 val LabelIgnoredLightEnd = Color(0xFFFFDAD6)
@@ -61,6 +116,13 @@ val birthdayGoldColor: Color
 val birthdaySilverColor: Color
     @Composable
     get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BirthdaySilver else BirthdaySilverLight
+
+/**
+ * Rose-red accent color used for wedding anniversary detail headers, borders, and highlights.
+ */
+val anniversaryAccentColor: Color
+    @Composable
+    get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) AnniversaryAccentDark else AnniversaryAccentLight
 
 /**
  * Default neutral frosted glass card gradient used across Home, Labels, and Settings.
@@ -83,6 +145,80 @@ fun birthdaySilverCardGradient(): List<Color> =
     } else {
         BirthdaySilverLightGradient
     }
+
+/**
+ * Rose-red gradient used for wedding anniversary (`EventType.ANNIVERSARY`) cards.
+ *
+ * Uses a soft blush/rosewood tint for upcoming dates so anniversaries subtly stand out in the
+ * combined home list, and switches to a richer celebratory rose-red sweep when [isToday] is `true`.
+ */
+@Composable
+fun anniversaryCardGradient(isToday: Boolean): List<Color> =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        if (isToday) AnniversaryTodayDarkGradient else AnniversarySubtleDarkGradient
+    } else {
+        if (isToday) AnniversaryTodayLightGradient else AnniversarySubtleLightGradient
+    }
+
+/**
+ * Subtle theme-adaptive gradient used for name day (`EventType.NAME_DAY`) cards.
+ *
+ * Automatically harmonizes with Material You dynamic colors and custom app themes while keeping
+ * WCAG 2.1 AA legibility across Light, Dark, and AMOLED surfaces:
+ * - Light mode: blends the saturated theme `primary` into light `surfaceContainer*` roles so
+ *   upcoming dates have a delicate tint and today's cards have a richer pastel sweep while always
+ *   preserving crisp dark text.
+ * - Dark/AMOLED mode: uses the deep chromatic `primaryContainer` (with a safe surface-primary
+ *   fallback for exceptionally bright custom seeds) so cards stay rich and theme-tinted instead
+ *   of turning dusty gray, always preserving crisp light text.
+ */
+@Composable
+fun nameDayCardGradient(isToday: Boolean): List<Color> {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    return if (isDark) {
+        if (scheme.primaryContainer.requiresLightContent()) {
+            if (isToday) {
+                listOf(
+                    scheme.primaryContainer,
+                    lerp(scheme.primaryContainer, scheme.surfaceContainerHigh, NameDayTodayDarkContainerMidSurfaceMix),
+                    lerp(scheme.primaryContainer, scheme.surfaceContainerLow, NameDayTodayDarkContainerEndSurfaceMix)
+                )
+            } else {
+                listOf(
+                    lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, NameDaySubtleDarkContainerStartMix),
+                    lerp(scheme.surfaceContainerLow, scheme.primaryContainer, NameDaySubtleDarkContainerEndMix)
+                )
+            }
+        } else {
+            if (isToday) {
+                listOf(
+                    lerp(scheme.surfaceContainerHigh, scheme.primary, NameDayTodayDarkFallbackStartMix),
+                    lerp(scheme.surfaceContainer, scheme.primary, NameDayTodayDarkFallbackMidMix),
+                    lerp(scheme.surfaceContainerLow, scheme.primary, NameDayTodayDarkFallbackEndMix)
+                )
+            } else {
+                listOf(
+                    lerp(scheme.surfaceContainerHigh, scheme.primary, NameDaySubtleDarkFallbackStartMix),
+                    lerp(scheme.surfaceContainerLow, scheme.primary, NameDaySubtleDarkFallbackEndMix)
+                )
+            }
+        }
+    } else {
+        if (isToday) {
+            listOf(
+                lerp(scheme.surfaceContainerHigh, scheme.primary, NameDayTodayLightStartMix),
+                lerp(scheme.surfaceContainer, scheme.primary, NameDayTodayLightMidMix),
+                lerp(scheme.surfaceContainerLow, scheme.primary, NameDayTodayLightEndMix)
+            )
+        } else {
+            listOf(
+                lerp(scheme.surfaceContainerHigh, scheme.primary, NameDaySubtleLightStartMix),
+                lerp(scheme.surfaceContainerLow, scheme.primary, NameDaySubtleLightEndMix)
+            )
+        }
+    }
+}
 
 /**
  * Gradient used for ignored label cards (red).

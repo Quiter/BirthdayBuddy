@@ -14,12 +14,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import com.google.common.truth.Truth.assertThat
+import com.heckmannch.birthdaybuddy.domain.model.EventType
+import com.heckmannch.birthdaybuddy.domain.model.ThemeAccent
 import com.heckmannch.birthdaybuddy.domain.model.ThemeMode
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsItem
 import com.heckmannch.birthdaybuddy.ui.model.BirthdayTier
 import com.heckmannch.birthdaybuddy.ui.model.LabelManagementModel
 import com.heckmannch.birthdaybuddy.ui.model.SampleData
 import com.heckmannch.birthdaybuddy.ui.screens.labels.components.LabelCard
+import com.heckmannch.birthdaybuddy.ui.theme.AnniversarySubtleDarkGradient
+import com.heckmannch.birthdaybuddy.ui.theme.AnniversarySubtleLightGradient
+import com.heckmannch.birthdaybuddy.ui.theme.AnniversaryTodayDarkGradient
+import com.heckmannch.birthdaybuddy.ui.theme.AnniversaryTodayLightGradient
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidBlue
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidGradient
@@ -31,10 +37,12 @@ import com.heckmannch.birthdaybuddy.ui.theme.LabelHiddenDarkStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelHiddenLightStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelIgnoredDarkStart
 import com.heckmannch.birthdaybuddy.ui.theme.LabelIgnoredLightStart
+import com.heckmannch.birthdaybuddy.ui.theme.anniversaryCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.defaultCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.labelHiddenCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.labelIgnoredCardGradient
+import com.heckmannch.birthdaybuddy.ui.theme.nameDayCardGradient
 import com.heckmannch.birthdaybuddy.ui.util.contrastRatio
 import com.heckmannch.birthdaybuddy.ui.util.contrastingContent
 import com.heckmannch.birthdaybuddy.ui.util.requiresLightContent
@@ -532,5 +540,171 @@ class GlassCardTest {
         val mixedStops = listOf(Color(0xFF050505), Color(0xFFB0B0B0), Color(0xFFB0B0B0))
         val mixedStyle = resolvedDarkBase.onCard(mixedStops)
         assertThat(mixedStyle.titleColor).isEqualTo(GlassLightContentColor)
+    }
+
+    @Test
+    fun anniversaryCardGradient_resolvesRosePalettesWithWcagAaContrast() {
+        var lightSubtle: List<Color> = emptyList()
+        var lightToday: List<Color> = emptyList()
+        var darkSubtle: List<Color> = emptyList()
+        var darkToday: List<Color> = emptyList()
+        var lightSubtleStyle: GlassCardStyle? = null
+        var lightTodayStyle: GlassCardStyle? = null
+        var darkSubtleStyle: GlassCardStyle? = null
+        var darkTodayStyle: GlassCardStyle? = null
+
+        composeRule.setContent {
+            BirthdayBuddyTheme(themeMode = ThemeMode.LIGHT) {
+                val base = glassCardStyle()
+                lightSubtle = anniversaryCardGradient(isToday = false)
+                lightToday = anniversaryCardGradient(isToday = true)
+                lightSubtleStyle = base.onCard(lightSubtle)
+                lightTodayStyle = base.onCard(lightToday)
+            }
+            BirthdayBuddyTheme(themeMode = ThemeMode.DARK) {
+                val base = glassCardStyle()
+                darkSubtle = anniversaryCardGradient(isToday = false)
+                darkToday = anniversaryCardGradient(isToday = true)
+                darkSubtleStyle = base.onCard(darkSubtle)
+                darkTodayStyle = base.onCard(darkToday)
+            }
+        }
+
+        assertThat(lightSubtle).isEqualTo(AnniversarySubtleLightGradient)
+        assertThat(lightToday).isEqualTo(AnniversaryTodayLightGradient)
+        assertThat(darkSubtle).isEqualTo(AnniversarySubtleDarkGradient)
+        assertThat(darkToday).isEqualTo(AnniversaryTodayDarkGradient)
+
+        // Light mode cards use dark text with WCAG AA contrast on every stop
+        listOf(
+            lightSubtle to checkNotNull(lightSubtleStyle),
+            lightToday to checkNotNull(lightTodayStyle)
+        ).forEach { (gradient, style) ->
+            assertThat(style.titleColor).isEqualTo(GlassDarkContentColor)
+            assertThat(style.titleStyle.shadow).isNull()
+            gradient.forEach { stop ->
+                assertThat(stop.contrastRatio(style.titleColor)).isAtLeast(4.5f)
+            }
+        }
+
+        // Dark mode cards use light text with WCAG AA contrast on every stop
+        listOf(
+            darkSubtle to checkNotNull(darkSubtleStyle),
+            darkToday to checkNotNull(darkTodayStyle)
+        ).forEach { (gradient, style) ->
+            assertThat(style.titleColor).isEqualTo(GlassLightContentColor)
+            assertThat(style.titleStyle.shadow).isNotNull()
+            gradient.forEach { stop ->
+                assertThat(stop.contrastRatio(style.titleColor)).isAtLeast(4.5f)
+            }
+        }
+    }
+
+    @Test
+    fun nameDayCardGradient_adaptsToThemeAccentAndMaintainsWcagAaContrast() {
+        val accents = listOf(
+            ThemeAccent.SYSTEM,
+            ThemeAccent.BLUE,
+            ThemeAccent.GREEN,
+            ThemeAccent.RED,
+            ThemeAccent.ORANGE,
+            ThemeAccent.PINK,
+            ThemeAccent.PURPLE
+        )
+
+        data class Sample(
+            val defaultGrad: List<Color>,
+            val subtleGrad: List<Color>,
+            val todayGrad: List<Color>,
+            val subtleStyle: GlassCardStyle,
+            val todayStyle: GlassCardStyle,
+            val isDark: Boolean
+        )
+
+        val samples = mutableListOf<Sample>()
+
+        composeRule.setContent {
+            accents.forEach { accent ->
+                listOf(
+                    Triple(ThemeMode.LIGHT, false, false),
+                    Triple(ThemeMode.DARK, false, true),
+                    Triple(ThemeMode.DARK, true, true)
+                ).forEach { (mode, amoled, isDark) ->
+                    BirthdayBuddyTheme(
+                        themeMode = mode,
+                        themeAmoled = amoled,
+                        themeAccent = accent
+                    ) {
+                        val base = glassCardStyle()
+                        val defaultGrad = defaultCardGradient()
+                        val subtleGrad = nameDayCardGradient(isToday = false)
+                        val todayGrad = nameDayCardGradient(isToday = true)
+                        samples += Sample(
+                            defaultGrad = defaultGrad,
+                            subtleGrad = subtleGrad,
+                            todayGrad = todayGrad,
+                            subtleStyle = base.onCard(subtleGrad),
+                            todayStyle = base.onCard(todayGrad),
+                            isDark = isDark
+                        )
+                    }
+                }
+            }
+        }
+
+        assertThat(samples).hasSize(accents.size * 3)
+        samples.forEach { sample ->
+            // Subtle upcoming name day differs from both neutral default and celebratory today
+            assertThat(sample.subtleGrad).isNotEqualTo(sample.defaultGrad)
+            assertThat(sample.todayGrad).isNotEqualTo(sample.subtleGrad)
+
+            val expectedContentColor = if (sample.isDark) GlassLightContentColor else GlassDarkContentColor
+            listOf(
+                sample.subtleGrad to sample.subtleStyle,
+                sample.todayGrad to sample.todayStyle
+            ).forEach { (gradient, style) ->
+                assertThat(style.titleColor).isEqualTo(expectedContentColor)
+                gradient.forEach { stop ->
+                    assertThat(stop.contrastRatio(style.titleColor)).isAtLeast(4.5f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun contactCard_rendersAnniversaryAndNameDayEventsWithContrastingText() {
+        val anniversaryToday = SampleData.contact1.copy(
+            fullName = "Max & Erika",
+            isToday = true,
+            daysUntilNext = 0,
+            nextAge = 5, // Even with 5 years (CHILD tier for birthdays), anniversary uses rose palette
+            birthdayTier = BirthdayTier.CHILD,
+            eventType = EventType.ANNIVERSARY
+        )
+        val nameDayUpcoming = SampleData.contact2.copy(
+            fullName = "Lisa Namenstag",
+            isToday = false,
+            daysUntilNext = 4,
+            nextAge = null,
+            eventType = EventType.NAME_DAY
+        )
+
+        composeRule.setContent {
+            BirthdayBuddyTheme(themeMode = ThemeMode.DARK) {
+                androidx.compose.foundation.layout.Column {
+                    ContactCard(contact = anniversaryToday, onClick = {})
+                    ContactCard(contact = nameDayUpcoming, onClick = {})
+                }
+            }
+        }
+
+        // In dark mode, both anniversary today and subtle name day keep crisp light text
+        // (proving a 5th anniversary does NOT fall into BirthdayTier.CHILD rainbow dark text)
+        listOf(anniversaryToday.fullName, nameDayUpcoming.fullName).forEach { name ->
+            val results = mutableListOf<TextLayoutResult>()
+            val node = composeRule.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode()
+            assertThat(node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)).isTrue()
+            assertThat(results.single().layoutInput.style.color).isEqualTo(GlassLightContentColor)
+        }
     }
 }

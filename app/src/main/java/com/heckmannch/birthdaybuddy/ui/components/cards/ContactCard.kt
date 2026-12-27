@@ -35,9 +35,11 @@ import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidGradient
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeExtraSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
+import com.heckmannch.birthdaybuddy.ui.theme.anniversaryCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.birthdayGoldColor
 import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.defaultCardGradient
+import com.heckmannch.birthdaybuddy.ui.theme.nameDayCardGradient
 
 /**
  * Scope alias for [GlassCardScope] used in contact/birthday cards.
@@ -138,7 +140,7 @@ fun ContactCardLayout(
 
 /**
  * Main glassmorphic contact/birthday card component.
- * Gradient colors are resolved centrally via `Color.kt` based on the birthday tier.
+ * Gradient colors are resolved centrally via `Color.kt` based on the event type and birthday tier.
  */
 @Composable
 fun ContactCard(
@@ -149,18 +151,19 @@ fun ContactCard(
     selected: Boolean? = null,
     trailing: (@Composable ContactCardScope.() -> Unit)? = null
 ) {
-    val defaultGradient = defaultCardGradient()
-    val silverGradient = birthdaySilverCardGradient()
-
-    val gradientColors = remember(contact.isToday, contact.birthdayTier, defaultGradient, silverGradient) {
-        if (contact.isToday) {
-            when (contact.birthdayTier) {
-                BirthdayTier.MILESTONE_GOLD -> BirthdayGoldGradient
-                BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> silverGradient
-                BirthdayTier.CHILD -> BirthdayKidGradient
+    val gradientColors = when (contact.eventType) {
+        EventType.ANNIVERSARY -> anniversaryCardGradient(isToday = contact.isToday)
+        EventType.NAME_DAY -> nameDayCardGradient(isToday = contact.isToday)
+        EventType.BIRTHDAY, EventType.CUSTOM -> {
+            if (contact.isToday) {
+                when (contact.birthdayTier) {
+                    BirthdayTier.MILESTONE_GOLD -> BirthdayGoldGradient
+                    BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> birthdaySilverCardGradient()
+                    BirthdayTier.CHILD -> BirthdayKidGradient
+                }
+            } else {
+                defaultCardGradient()
             }
-        } else {
-            defaultGradient
         }
     }
 
@@ -300,6 +303,46 @@ private fun ContactCardTierShowcase(
                     daysUntilNext = 5,
                     nextAge = 28,
                     birthdayTier = BirthdayTier.REGULAR
+                ),
+                onClick = {}
+            )
+            ContactCard(
+                contact = SampleData.contact1.copy(
+                    fullName = "Max & Erika (Hochzeitstag)",
+                    isToday = false,
+                    daysUntilNext = 12,
+                    nextAge = 10,
+                    eventType = EventType.ANNIVERSARY
+                ),
+                onClick = {}
+            )
+            ContactCard(
+                contact = SampleData.contact1.copy(
+                    fullName = "Max & Erika (Hochzeitstag Heute)",
+                    isToday = true,
+                    daysUntilNext = 0,
+                    nextAge = 10,
+                    eventType = EventType.ANNIVERSARY
+                ),
+                onClick = {}
+            )
+            ContactCard(
+                contact = SampleData.contact2.copy(
+                    fullName = "Lisa (Namenstag)",
+                    isToday = false,
+                    daysUntilNext = 8,
+                    nextAge = null,
+                    eventType = EventType.NAME_DAY
+                ),
+                onClick = {}
+            )
+            ContactCard(
+                contact = SampleData.contact2.copy(
+                    fullName = "Lisa (Namenstag Heute)",
+                    isToday = true,
+                    daysUntilNext = 0,
+                    nextAge = null,
+                    eventType = EventType.NAME_DAY
                 ),
                 onClick = {}
             )
