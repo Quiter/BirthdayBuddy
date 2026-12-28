@@ -3,11 +3,13 @@ package com.heckmannch.birthdaybuddy.ui.screens.home
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
+import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
@@ -55,6 +57,7 @@ class HomeViewModelSearchTest {
     private val contactRepository: ContactRepository = mock()
     private val giftIdeaRepository: GiftIdeaRepository = mock()
     private val coupleRepository: CoupleRepository = mock()
+    private val settingsRepository: SettingsRepository = mock()
     private val timeRepository: TimeRepository = mock()
     private val getContactsUseCase = GetContactsUseCase(mainDispatcherRule.testDispatcher)
     private val getCoupleSuggestionUseCase = GetCoupleSuggestionUseCase(coupleRepository)
@@ -72,6 +75,7 @@ class HomeViewModelSearchTest {
         contactRepository = contactRepository,
         giftIdeaRepository = giftIdeaRepository,
         coupleRepository = coupleRepository,
+        settingsRepository = settingsRepository,
         getContactsUseCase = getContactsUseCase,
         contactUiMapper = ContactUiMapper(),
         coupleSuggestionUiMapper = CoupleSuggestionUiMapper(),
@@ -96,6 +100,7 @@ class HomeViewModelSearchTest {
         whenever(contactRepository.contactChanges).doReturn(emptyFlow())
         whenever(coupleRepository.potentialCouples).doReturn(MutableStateFlow(emptyList()))
         whenever(coupleRepository.ignoredCouplePairs).doReturn(MutableStateFlow(emptyList()))
+        whenever(settingsRepository.settings).doReturn(MutableStateFlow(AppSettings()))
         whenever(timeRepository.currentDate).doReturn(MutableStateFlow(LocalDate.of(2024, 5, 15)))
         whenever(timeRepository.currentLocale).doReturn(MutableStateFlow(Locale.getDefault()))
         whenever(permissionChecker.hasContactsPermission()).doReturn(true)

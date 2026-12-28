@@ -12,7 +12,7 @@ import org.robolectric.annotation.GraphicsMode
  * Screenshot tests for [CalendarSettingsScreenContent].
  *
  * Covers:
- * - Synced calendar with custom calendar colors (Light + Dark mode)
+ * - Synced calendar with custom birthday calendar color (Light + Dark mode)
  * - Calendar sync disabled
  * - No calendar permission state
  * - Tablet layout
@@ -23,10 +23,8 @@ import org.robolectric.annotation.GraphicsMode
 class CalendarSettingsScreenshotTest : BaseScreenshotTest() {
 
     private val customBirthdayColor = 0xFFE91E63.toInt()
-    private val customAnniversaryColor = 0xFF9C27B0.toInt()
-    private val customNameDayColor = 0xFF2196F3.toInt()
 
-    // --- Synced calendar with custom colors ---
+    // --- Synced calendar with custom color ---
 
     @Test
     fun calendarSettings_synced_customColors_lightMode() {
@@ -34,10 +32,7 @@ class CalendarSettingsScreenshotTest : BaseScreenshotTest() {
             CalendarSettingsScreenContent(
                 calendarSyncEnabled = true,
                 hasPermission = true,
-                otherEventsEnabled = true,
                 birthdayColor = customBirthdayColor,
-                anniversaryColor = customAnniversaryColor,
-                nameDayColor = customNameDayColor,
                 showBackButton = true,
             )
         }
@@ -50,10 +45,7 @@ class CalendarSettingsScreenshotTest : BaseScreenshotTest() {
             CalendarSettingsScreenContent(
                 calendarSyncEnabled = true,
                 hasPermission = true,
-                otherEventsEnabled = true,
                 birthdayColor = customBirthdayColor,
-                anniversaryColor = customAnniversaryColor,
-                nameDayColor = customNameDayColor,
                 showBackButton = true,
             )
         }
@@ -68,10 +60,7 @@ class CalendarSettingsScreenshotTest : BaseScreenshotTest() {
             CalendarSettingsScreenContent(
                 calendarSyncEnabled = false,
                 hasPermission = true,
-                otherEventsEnabled = false,
                 birthdayColor = customBirthdayColor,
-                anniversaryColor = customAnniversaryColor,
-                nameDayColor = customNameDayColor,
                 showBackButton = true,
             )
         }
@@ -86,10 +75,7 @@ class CalendarSettingsScreenshotTest : BaseScreenshotTest() {
             CalendarSettingsScreenContent(
                 calendarSyncEnabled = false,
                 hasPermission = false,
-                otherEventsEnabled = false,
                 birthdayColor = customBirthdayColor,
-                anniversaryColor = customAnniversaryColor,
-                nameDayColor = customNameDayColor,
                 showBackButton = true,
             )
         }
@@ -104,10 +90,7 @@ class CalendarSettingsScreenshotTest : BaseScreenshotTest() {
             CalendarSettingsScreenContent(
                 calendarSyncEnabled = true,
                 hasPermission = true,
-                otherEventsEnabled = true,
                 birthdayColor = customBirthdayColor,
-                anniversaryColor = customAnniversaryColor,
-                nameDayColor = customNameDayColor,
                 showBackButton = false,
             )
         }

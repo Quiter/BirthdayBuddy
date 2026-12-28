@@ -4,11 +4,13 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.GiftIdea
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
+import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
@@ -54,6 +56,7 @@ class HomeViewModelGiftIdeaTest {
     private val contactRepository: ContactRepository = mockk(relaxed = true)
     private val giftIdeaRepository: GiftIdeaRepository = mockk(relaxed = true)
     private val coupleRepository: CoupleRepository = mockk(relaxed = true)
+    private val settingsRepository: SettingsRepository = mockk(relaxed = true)
     private val getContactsUseCase: GetContactsUseCase = mockk(relaxed = true)
     private val getCoupleSuggestionUseCase: GetCoupleSuggestionUseCase = mockk(relaxed = true)
     private val linkAsCoupleUseCase: LinkAsCoupleUseCase = mockk(relaxed = true)
@@ -74,6 +77,7 @@ class HomeViewModelGiftIdeaTest {
         // Stub standard flows accessed on HomeViewModel initialization
         every { timeRepository.currentDate } returns MutableStateFlow(today)
         every { timeRepository.currentLocale } returns MutableStateFlow(Locale.getDefault())
+        every { settingsRepository.settings } returns MutableStateFlow(AppSettings())
         every { contactRepository.labelConfigs } returns MutableStateFlow(emptyList())
         every { contactRepository.allContacts } returns MutableStateFlow(emptyList())
         every { contactRepository.otherEventsEnabled } returns MutableStateFlow(false)
@@ -92,6 +96,7 @@ class HomeViewModelGiftIdeaTest {
             contactRepository = contactRepository,
             giftIdeaRepository = giftIdeaRepository,
             coupleRepository = coupleRepository,
+            settingsRepository = settingsRepository,
             getContactsUseCase = getContactsUseCase,
             contactUiMapper = ContactUiMapper(),
             coupleSuggestionUiMapper = CoupleSuggestionUiMapper(),

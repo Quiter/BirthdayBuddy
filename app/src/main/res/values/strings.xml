@@ -292,9 +292,7 @@
     <string name="calendar_colors_section_title">Calendar Colors</string>
     <string name="calendar_color_picker_title">Choose Calendar Color</string>
     <string name="calendar_color_birthdays">Birthdays Calendar Color</string>
-    <string name="calendar_color_anniversaries">Wedding Anniversaries Color</string>
-    <string name="calendar_color_namedays">Name Days Color</string>
-    <string name="calendar_color_custom_event">%1$s Color</string>
+    <string name="calendar_colors_other_events_hint">Colors for additional events (such as anniversaries and name days) are configured under Additional Events.</string>
 
     <!-- Calendar Event Strings -->
     <string name="calendar_event_title">%1$s\'s Birthday</string>
@@ -327,6 +325,9 @@
     <string name="settings_other_events_title">Additional Events</string>
     <string name="settings_other_events_desc">Manage anniversaries, name days, and custom date fields</string>
     <string name="other_events_section_detected">Detected Events</string>
+    <string name="other_events_color_picker_title">Choose Event Color</string>
+    <string name="other_events_change_color_desc">Choose color for %1$s</string>
+    <string name="other_events_colors_footer">The selected color is used for both event cards in the app and calendar synchronization when enabled.</string>
     <string name="other_events_empty_title">No additional events found</string>
     <string name="other_events_empty_desc">No additional date fields (such as wedding anniversaries, name days, or custom events) were found in your system contacts yet.</string>
     <string name="home_filter_anniversary">Anniversary</string>

@@ -35,11 +35,10 @@ import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidGradient
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeExtraSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
-import com.heckmannch.birthdaybuddy.ui.theme.anniversaryCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.birthdayGoldColor
 import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverCardGradient
 import com.heckmannch.birthdaybuddy.ui.theme.defaultCardGradient
-import com.heckmannch.birthdaybuddy.ui.theme.nameDayCardGradient
+import com.heckmannch.birthdaybuddy.ui.theme.eventCardGradient
 
 /**
  * Scope alias for [GlassCardScope] used in contact/birthday cards.
@@ -151,19 +150,18 @@ fun ContactCard(
     selected: Boolean? = null,
     trailing: (@Composable ContactCardScope.() -> Unit)? = null
 ) {
-    val gradientColors = when (contact.eventType) {
-        EventType.ANNIVERSARY -> anniversaryCardGradient(isToday = contact.isToday)
-        EventType.NAME_DAY -> nameDayCardGradient(isToday = contact.isToday)
-        EventType.BIRTHDAY, EventType.CUSTOM -> {
-            if (contact.isToday) {
-                when (contact.birthdayTier) {
-                    BirthdayTier.MILESTONE_GOLD -> BirthdayGoldGradient
-                    BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> birthdaySilverCardGradient()
-                    BirthdayTier.CHILD -> BirthdayKidGradient
-                }
-            } else {
-                defaultCardGradient()
+    val eventSeedColorArgb = contact.resolvedEventColorArgb()
+    val gradientColors = if (eventSeedColorArgb != null) {
+        eventCardGradient(seedColor = Color(eventSeedColorArgb), isToday = contact.isToday)
+    } else {
+        if (contact.isToday) {
+            when (contact.birthdayTier) {
+                BirthdayTier.MILESTONE_GOLD -> BirthdayGoldGradient
+                BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> birthdaySilverCardGradient()
+                BirthdayTier.CHILD -> BirthdayKidGradient
             }
+        } else {
+            defaultCardGradient()
         }
     }
 

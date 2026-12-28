@@ -498,10 +498,6 @@ private fun SubpageSearchMatches(onOpenTab: (SettingsTab) -> Unit) {
                 title = stringResource(R.string.calendar_colors_section_title),
                 subtitle = stringResource(R.string.calendar_color_birthdays),
                 icon = Icons.Rounded.ColorLens,
-                searchKeywords = listOf(
-                    stringResource(R.string.calendar_color_anniversaries),
-                    stringResource(R.string.calendar_color_namedays),
-                ),
             )
         }
     }
@@ -545,6 +541,7 @@ private fun SubpageSearchMatches(onOpenTab: (SettingsTab) -> Unit) {
                     stringResource(R.string.home_filter_name_day),
                     stringResource(R.string.home_filter_other_event),
                     stringResource(R.string.other_events_section_detected),
+                    stringResource(R.string.other_events_color_picker_title),
                 ),
             )
             SettingsItem(

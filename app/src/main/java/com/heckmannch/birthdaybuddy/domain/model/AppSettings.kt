@@ -46,8 +46,8 @@ data class AppSettings(
 
     companion object {
         val DEFAULT_BIRTHDAY_CALENDAR_COLOR: Int = 0xFFE91E63.toInt()
-        val DEFAULT_ANNIVERSARY_CALENDAR_COLOR: Int = 0xFF9C27B0.toInt()
-        val DEFAULT_NAMEDAY_CALENDAR_COLOR: Int = 0xFFFF9800.toInt()
+        val DEFAULT_ANNIVERSARY_CALENDAR_COLOR: Int = 0xFFD81B60.toInt()
+        val DEFAULT_NAMEDAY_CALENDAR_COLOR: Int = 0xFF457B9D.toInt()
         val DEFAULT_CUSTOM_EVENT_CALENDAR_COLOR: Int = 0xFF2196F3.toInt()
     }
 }

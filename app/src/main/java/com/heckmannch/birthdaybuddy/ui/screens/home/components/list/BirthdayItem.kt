@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.heckmannch.birthdaybuddy.R
-import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.ui.model.BirthdayTier
 import com.heckmannch.birthdaybuddy.ui.model.ContactUiModel
 import com.heckmannch.birthdaybuddy.ui.model.SampleData
@@ -47,10 +46,10 @@ import com.heckmannch.birthdaybuddy.ui.screens.home.HomeActions
 import com.heckmannch.birthdaybuddy.ui.screens.home.components.actions.ContactActionRow
 import com.heckmannch.birthdaybuddy.ui.components.cards.BirthdayCard
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisLow
-import com.heckmannch.birthdaybuddy.ui.theme.AnniversaryConfettiColors
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayGold
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilver
+import com.heckmannch.birthdaybuddy.ui.theme.eventConfettiColors
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeLarge
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeSmall
 import com.heckmannch.birthdaybuddy.ui.theme.KidColors
@@ -83,20 +82,13 @@ fun BirthdayItem(
         }
     }
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
-    val confettiColors = remember(
-        contact.isToday,
-        contact.eventType,
-        contact.birthdayTier,
-        primaryColor,
-        primaryContainerColor,
-    ) {
+    val eventSeedColorArgb = contact.resolvedEventColorArgb()
+    val confettiColors = remember(contact.isToday, contact.birthdayTier, eventSeedColorArgb) {
         if (!contact.isToday) return@remember emptyList()
-        when (contact.eventType) {
-            EventType.ANNIVERSARY -> AnniversaryConfettiColors
-            EventType.NAME_DAY -> listOf(primaryColor, primaryContainerColor, Color.White)
-            EventType.BIRTHDAY, EventType.CUSTOM -> when (contact.birthdayTier) {
+        if (eventSeedColorArgb != null) {
+            eventConfettiColors(Color(eventSeedColorArgb))
+        } else {
+            when (contact.birthdayTier) {
                 BirthdayTier.MILESTONE_GOLD -> listOf(BirthdayGold)
                 BirthdayTier.MILESTONE_SILVER -> listOf(BirthdaySilver, Color.White)
                 BirthdayTier.CHILD -> KidColors

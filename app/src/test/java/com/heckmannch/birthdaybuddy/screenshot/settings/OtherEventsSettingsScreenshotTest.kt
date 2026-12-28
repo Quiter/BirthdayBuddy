@@ -1,5 +1,6 @@
 package com.heckmannch.birthdaybuddy.screenshot.settings
 
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.screenshot.BaseScreenshotTest
 import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.otherevents.DetectedOtherEventUiModel
@@ -16,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
  *
  * Covers:
  * - Disabled state
- * - Enabled state with detected non-birthday events (Light + Dark mode)
+ * - Enabled state with detected non-birthday events & color swatches (Light + Dark mode)
  * - Tablet layout
  */
 @RunWith(RobolectricTestRunner::class)
@@ -29,21 +30,25 @@ class OtherEventsSettingsScreenshotTest : BaseScreenshotTest() {
             eventKey = ContactLabels.LABEL_ANNIVERSARY,
             contactCount = 4,
             isEnabled = true,
+            color = AppSettings.DEFAULT_ANNIVERSARY_CALENDAR_COLOR,
         ),
         DetectedOtherEventUiModel(
             eventKey = ContactLabels.LABEL_NAME_DAY,
             contactCount = 2,
             isEnabled = true,
+            color = AppSettings.DEFAULT_NAMEDAY_CALENDAR_COLOR,
         ),
         DetectedOtherEventUiModel(
             eventKey = ContactLabels.customEventLabel("Jahrestag"),
             contactCount = 1,
             isEnabled = false,
+            color = 0xFF4CAF50.toInt(),
         ),
         DetectedOtherEventUiModel(
             eventKey = ContactLabels.LABEL_OTHER_EVENT,
             contactCount = 3,
             isEnabled = true,
+            color = AppSettings.DEFAULT_CUSTOM_EVENT_CALENDAR_COLOR,
         ),
     )
 

@@ -98,8 +98,8 @@ import com.heckmannch.birthdaybuddy.ui.theme.AlphaDetailInfoLabel
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisLow
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidBlue
-import com.heckmannch.birthdaybuddy.ui.theme.anniversaryAccentColor
 import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverColor
+import com.heckmannch.birthdaybuddy.ui.theme.eventAccentColor
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusExtraLarge
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusLarge
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusSmall
@@ -293,23 +293,20 @@ fun BirthdayDetailPane(
 /**
  * Resolves the accent color for a contact's detail header and card outlines.
  *
- * Wedding anniversaries consistently use [anniversaryAccentColor] (rose-red), name days use the
- * active theme's primary color, and birthdays switch to tier-specific colors on the day itself.
+ * Non-birthday events derive their accent from their user-configured event color via
+ * [eventAccentColor], while birthdays switch to tier-specific colors on the day itself.
  */
 @Composable
-private fun resolveContactAccentColor(contact: ContactUiModel): Color = when (contact.eventType) {
-    EventType.ANNIVERSARY -> anniversaryAccentColor
-    EventType.NAME_DAY -> MaterialTheme.colorScheme.primary
-    EventType.BIRTHDAY, EventType.CUSTOM -> {
-        if (!contact.isToday) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            when (contact.birthdayTier) {
-                BirthdayTier.MILESTONE_GOLD -> birthdayGoldColor
-                BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> birthdaySilverColor
-                BirthdayTier.CHILD -> BirthdayKidBlue
-            }
-        }
+private fun resolveContactAccentColor(contact: ContactUiModel): Color {
+    val eventSeedColorArgb = contact.resolvedEventColorArgb()
+    if (eventSeedColorArgb != null) {
+        return eventAccentColor(Color(eventSeedColorArgb))
+    }
+    if (!contact.isToday) return MaterialTheme.colorScheme.primary
+    return when (contact.birthdayTier) {
+        BirthdayTier.MILESTONE_GOLD -> birthdayGoldColor
+        BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> birthdaySilverColor
+        BirthdayTier.CHILD -> BirthdayKidBlue
     }
 }
 

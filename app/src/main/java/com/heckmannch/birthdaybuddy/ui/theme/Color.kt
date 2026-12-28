@@ -3,9 +3,9 @@ package com.heckmannch.birthdaybuddy.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import com.heckmannch.birthdaybuddy.ui.util.requiresLightContent
+import androidx.compose.ui.graphics.toArgb
+import com.materialkolor.hct.Hct
 
 // Action / Brand Colors
 val PixelBlue = Color(0xFF1A73E8)
@@ -45,58 +45,52 @@ val BirthdaySilverGradient = listOf(BirthdaySilver, BirthdaySilverMid, BirthdayS
 val BirthdaySilverLightGradient = listOf(BirthdaySilverLightStart, BirthdaySilverLightMid, BirthdaySilverLightEnd)
 val BirthdayKidGradient = KidColors
 
-// Anniversary Colors (Rose / Red palette tuned for WCAG 2.1 AA contrast on Light & Dark cards)
-val AnniversarySubtleLightStart = Color(0xFFF7C6D5)
-val AnniversarySubtleLightEnd = Color(0xFFFCE4EC)
-val AnniversarySubtleDarkStart = Color(0xFF562436)
-val AnniversarySubtleDarkEnd = Color(0xFF3B1A27)
+// HCT tone and chroma caps for user-configurable event card gradients (WCAG 2.1 AA guaranteed)
+private const val EventSubtleLightStartChromaRatio = 0.42
+private const val EventSubtleLightStartChromaMax = 26.0
+private const val EventSubtleLightStartTone = 89.0
+private const val EventSubtleLightEndChromaRatio = 0.24
+private const val EventSubtleLightEndChromaMax = 16.0
+private const val EventSubtleLightEndTone = 94.0
 
-val AnniversaryTodayLightStart = Color(0xFFE57388)
-val AnniversaryTodayLightMid = Color(0xFFF06292)
-val AnniversaryTodayLightEnd = Color(0xFFF48FB1)
-val AnniversaryTodayDarkStart = Color(0xFFC2185B)
-val AnniversaryTodayDarkMid = Color(0xFFAD1457)
-val AnniversaryTodayDarkEnd = Color(0xFF880E4F)
+private const val EventTodayLightStartChromaRatio = 0.85
+private const val EventTodayLightStartChromaMax = 58.0
+private const val EventTodayLightStartTone = 72.0
+private const val EventTodayLightMidChromaRatio = 0.90
+private const val EventTodayLightMidChromaMax = 62.0
+private const val EventTodayLightMidTone = 77.0
+private const val EventTodayLightEndChromaRatio = 0.72
+private const val EventTodayLightEndChromaMax = 48.0
+private const val EventTodayLightEndTone = 84.0
 
-val AnniversaryAccentLight = Color(0xFFC2185B)
-val AnniversaryAccentDark = Color(0xFFF48FB1)
+private const val EventSubtleDarkStartChromaRatio = 0.45
+private const val EventSubtleDarkStartChromaMax = 28.0
+private const val EventSubtleDarkStartTone = 22.0
+private const val EventSubtleDarkEndChromaRatio = 0.30
+private const val EventSubtleDarkEndChromaMax = 18.0
+private const val EventSubtleDarkEndTone = 15.0
 
-val AnniversarySubtleLightGradient = listOf(AnniversarySubtleLightStart, AnniversarySubtleLightEnd)
-val AnniversarySubtleDarkGradient = listOf(AnniversarySubtleDarkStart, AnniversarySubtleDarkEnd)
-val AnniversaryTodayLightGradient = listOf(
-    AnniversaryTodayLightStart,
-    AnniversaryTodayLightMid,
-    AnniversaryTodayLightEnd
-)
-val AnniversaryTodayDarkGradient = listOf(
-    AnniversaryTodayDarkStart,
-    AnniversaryTodayDarkMid,
-    AnniversaryTodayDarkEnd
-)
-val AnniversaryConfettiColors = listOf(
-    AnniversaryTodayDarkStart,
-    AnniversaryTodayLightMid,
-    AnniversaryTodayLightEnd,
-    Color.White
-)
+private const val EventTodayDarkStartChromaRatio = 0.95
+private const val EventTodayDarkStartChromaMax = 68.0
+private const val EventTodayDarkStartTone = 40.0
+private const val EventTodayDarkMidChromaRatio = 0.90
+private const val EventTodayDarkMidChromaMax = 62.0
+private const val EventTodayDarkMidTone = 34.0
+private const val EventTodayDarkEndChromaRatio = 0.80
+private const val EventTodayDarkEndChromaMax = 54.0
+private const val EventTodayDarkEndTone = 26.0
 
-// Theme-adaptive blend factors for Name Day cards
-private const val NameDaySubtleLightStartMix = 0.13f
-private const val NameDaySubtleLightEndMix = 0.07f
-private const val NameDayTodayLightStartMix = 0.30f
-private const val NameDayTodayLightMidMix = 0.24f
-private const val NameDayTodayLightEndMix = 0.18f
+private const val EventAccentLightChromaMax = 66.0
+private const val EventAccentLightTone = 42.0
+private const val EventAccentDarkChromaMax = 56.0
+private const val EventAccentDarkTone = 78.0
 
-private const val NameDaySubtleDarkContainerStartMix = 0.55f
-private const val NameDaySubtleDarkContainerEndMix = 0.35f
-private const val NameDayTodayDarkContainerMidSurfaceMix = 0.18f
-private const val NameDayTodayDarkContainerEndSurfaceMix = 0.30f
-
-private const val NameDaySubtleDarkFallbackStartMix = 0.18f
-private const val NameDaySubtleDarkFallbackEndMix = 0.12f
-private const val NameDayTodayDarkFallbackStartMix = 0.34f
-private const val NameDayTodayDarkFallbackMidMix = 0.28f
-private const val NameDayTodayDarkFallbackEndMix = 0.22f
+private const val EventConfettiDeepTone = 44.0
+private const val EventConfettiDeepChromaMax = 72.0
+private const val EventConfettiMidTone = 62.0
+private const val EventConfettiMidChromaMax = 68.0
+private const val EventConfettiLightTone = 80.0
+private const val EventConfettiLightChromaMax = 52.0
 
 // Label Card Status Colors (Light & Dark tuned for WCAG contrast with GlassCardStyle)
 val LabelIgnoredLightStart = Color(0xFFFFB4AB)
@@ -116,13 +110,6 @@ val birthdayGoldColor: Color
 val birthdaySilverColor: Color
     @Composable
     get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BirthdaySilver else BirthdaySilverLight
-
-/**
- * Rose-red accent color used for wedding anniversary detail headers, borders, and highlights.
- */
-val anniversaryAccentColor: Color
-    @Composable
-    get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) AnniversaryAccentDark else AnniversaryAccentLight
 
 /**
  * Default neutral frosted glass card gradient used across Home, Labels, and Settings.
@@ -147,78 +134,91 @@ fun birthdaySilverCardGradient(): List<Color> =
     }
 
 /**
- * Rose-red gradient used for wedding anniversary (`EventType.ANNIVERSARY`) cards.
+ * Generates a frosted glass card gradient derived from any user-configured [seedColor] using
+ * Material 3's perceptual HCT color space.
  *
- * Uses a soft blush/rosewood tint for upcoming dates so anniversaries subtly stand out in the
- * combined home list, and switches to a richer celebratory rose-red sweep when [isToday] is `true`.
+ * Preserves the hue and proportional chroma of [seedColor] while enforcing perceptually uniform
+ * tones so every stop maintains WCAG 2.1 AA contrast across Light, Dark, and AMOLED surfaces:
+ * - Upcoming dates (`isToday == false`): soft 2-stop diagonal tint subtly distinct from neutral cards.
+ * - Today (`isToday == true`): richer 3-stop celebratory gradient sweep.
  */
-@Composable
-fun anniversaryCardGradient(isToday: Boolean): List<Color> =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
-        if (isToday) AnniversaryTodayDarkGradient else AnniversarySubtleDarkGradient
-    } else {
-        if (isToday) AnniversaryTodayLightGradient else AnniversarySubtleLightGradient
-    }
+fun buildEventCardGradient(
+    seedColor: Color,
+    isToday: Boolean,
+    isDark: Boolean,
+): List<Color> {
+    val hct = Hct.fromInt(seedColor.toArgb())
+    val hue = hct.hue
+    val chroma = hct.chroma
 
-/**
- * Subtle theme-adaptive gradient used for name day (`EventType.NAME_DAY`) cards.
- *
- * Automatically harmonizes with Material You dynamic colors and custom app themes while keeping
- * WCAG 2.1 AA legibility across Light, Dark, and AMOLED surfaces:
- * - Light mode: blends the saturated theme `primary` into light `surfaceContainer*` roles so
- *   upcoming dates have a delicate tint and today's cards have a richer pastel sweep while always
- *   preserving crisp dark text.
- * - Dark/AMOLED mode: uses the deep chromatic `primaryContainer` (with a safe surface-primary
- *   fallback for exceptionally bright custom seeds) so cards stay rich and theme-tinted instead
- *   of turning dusty gray, always preserving crisp light text.
- */
-@Composable
-fun nameDayCardGradient(isToday: Boolean): List<Color> {
-    val scheme = MaterialTheme.colorScheme
-    val isDark = scheme.surface.luminance() < 0.5f
     return if (isDark) {
-        if (scheme.primaryContainer.requiresLightContent()) {
-            if (isToday) {
-                listOf(
-                    scheme.primaryContainer,
-                    lerp(scheme.primaryContainer, scheme.surfaceContainerHigh, NameDayTodayDarkContainerMidSurfaceMix),
-                    lerp(scheme.primaryContainer, scheme.surfaceContainerLow, NameDayTodayDarkContainerEndSurfaceMix)
-                )
-            } else {
-                listOf(
-                    lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, NameDaySubtleDarkContainerStartMix),
-                    lerp(scheme.surfaceContainerLow, scheme.primaryContainer, NameDaySubtleDarkContainerEndMix)
-                )
-            }
+        if (isToday) {
+            listOf(
+                hctColor(hue, minOf(chroma * EventTodayDarkStartChromaRatio, EventTodayDarkStartChromaMax), EventTodayDarkStartTone),
+                hctColor(hue, minOf(chroma * EventTodayDarkMidChromaRatio, EventTodayDarkMidChromaMax), EventTodayDarkMidTone),
+                hctColor(hue, minOf(chroma * EventTodayDarkEndChromaRatio, EventTodayDarkEndChromaMax), EventTodayDarkEndTone),
+            )
         } else {
-            if (isToday) {
-                listOf(
-                    lerp(scheme.surfaceContainerHigh, scheme.primary, NameDayTodayDarkFallbackStartMix),
-                    lerp(scheme.surfaceContainer, scheme.primary, NameDayTodayDarkFallbackMidMix),
-                    lerp(scheme.surfaceContainerLow, scheme.primary, NameDayTodayDarkFallbackEndMix)
-                )
-            } else {
-                listOf(
-                    lerp(scheme.surfaceContainerHigh, scheme.primary, NameDaySubtleDarkFallbackStartMix),
-                    lerp(scheme.surfaceContainerLow, scheme.primary, NameDaySubtleDarkFallbackEndMix)
-                )
-            }
+            listOf(
+                hctColor(hue, minOf(chroma * EventSubtleDarkStartChromaRatio, EventSubtleDarkStartChromaMax), EventSubtleDarkStartTone),
+                hctColor(hue, minOf(chroma * EventSubtleDarkEndChromaRatio, EventSubtleDarkEndChromaMax), EventSubtleDarkEndTone),
+            )
         }
     } else {
         if (isToday) {
             listOf(
-                lerp(scheme.surfaceContainerHigh, scheme.primary, NameDayTodayLightStartMix),
-                lerp(scheme.surfaceContainer, scheme.primary, NameDayTodayLightMidMix),
-                lerp(scheme.surfaceContainerLow, scheme.primary, NameDayTodayLightEndMix)
+                hctColor(hue, minOf(chroma * EventTodayLightStartChromaRatio, EventTodayLightStartChromaMax), EventTodayLightStartTone),
+                hctColor(hue, minOf(chroma * EventTodayLightMidChromaRatio, EventTodayLightMidChromaMax), EventTodayLightMidTone),
+                hctColor(hue, minOf(chroma * EventTodayLightEndChromaRatio, EventTodayLightEndChromaMax), EventTodayLightEndTone),
             )
         } else {
             listOf(
-                lerp(scheme.surfaceContainerHigh, scheme.primary, NameDaySubtleLightStartMix),
-                lerp(scheme.surfaceContainerLow, scheme.primary, NameDaySubtleLightEndMix)
+                hctColor(hue, minOf(chroma * EventSubtleLightStartChromaRatio, EventSubtleLightStartChromaMax), EventSubtleLightStartTone),
+                hctColor(hue, minOf(chroma * EventSubtleLightEndChromaRatio, EventSubtleLightEndChromaMax), EventSubtleLightEndTone),
             )
         }
     }
 }
+
+/**
+ * Theme-aware frosted glass card gradient derived from a non-birthday event's [seedColor].
+ */
+@Composable
+fun eventCardGradient(seedColor: Color, isToday: Boolean): List<Color> {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return buildEventCardGradient(seedColor = seedColor, isToday = isToday, isDark = isDark)
+}
+
+/**
+ * Theme-aware accent color derived from a non-birthday event's [seedColor] for detail pane
+ * header tints, card borders, and highlighted labels.
+ */
+@Composable
+fun eventAccentColor(seedColor: Color): Color {
+    val hct = Hct.fromInt(seedColor.toArgb())
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (isDark) {
+        hctColor(hct.hue, minOf(hct.chroma, EventAccentDarkChromaMax), EventAccentDarkTone)
+    } else {
+        hctColor(hct.hue, minOf(hct.chroma, EventAccentLightChromaMax), EventAccentLightTone)
+    }
+}
+
+/**
+ * Harmonious 4-color confetti palette derived from a non-birthday event's [seedColor].
+ */
+fun eventConfettiColors(seedColor: Color): List<Color> {
+    val hct = Hct.fromInt(seedColor.toArgb())
+    return listOf(
+        hctColor(hct.hue, minOf(hct.chroma, EventConfettiDeepChromaMax), EventConfettiDeepTone),
+        hctColor(hct.hue, minOf(hct.chroma, EventConfettiMidChromaMax), EventConfettiMidTone),
+        hctColor(hct.hue, minOf(hct.chroma, EventConfettiLightChromaMax), EventConfettiLightTone),
+        Color.White,
+    )
+}
+
+private fun hctColor(hue: Double, chroma: Double, tone: Double): Color =
+    Color(Hct.from(hue, chroma, tone).toInt())
 
 /**
  * Gradient used for ignored label cards (red).

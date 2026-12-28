@@ -3,6 +3,7 @@ package com.heckmannch.birthdaybuddy.ui.screens.home
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.EventType
@@ -11,6 +12,7 @@ import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
+import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
@@ -68,6 +70,7 @@ class HomeViewModelTest {
     private val contactRepository: ContactRepository = mock()
     private val giftIdeaRepository: GiftIdeaRepository = mock()
     private val coupleRepository: CoupleRepository = mock()
+    private val settingsRepository: SettingsRepository = mock()
     private val clock = FakeClock()
 
     private class FakeClock(var time: Long = 0L) : Clock {
@@ -98,6 +101,7 @@ class HomeViewModelTest {
         whenever(contactRepository.contactChanges).doReturn(emptyFlow())
         whenever(coupleRepository.potentialCouples).doReturn(MutableStateFlow(emptyList()))
         whenever(coupleRepository.ignoredCouplePairs).doReturn(MutableStateFlow(emptyList()))
+        whenever(settingsRepository.settings).doReturn(MutableStateFlow(AppSettings()))
         whenever(permissionChecker.hasContactsPermission()).doReturn(true)
     }
 
@@ -109,6 +113,7 @@ class HomeViewModelTest {
             contactRepository = contactRepository,
             giftIdeaRepository = giftIdeaRepository,
             coupleRepository = coupleRepository,
+            settingsRepository = settingsRepository,
             getContactsUseCase = getContactsUseCase,
             contactUiMapper = contactUiMapper,
             coupleSuggestionUiMapper = coupleSuggestionUiMapper,
@@ -937,6 +942,66 @@ class HomeViewModelTest {
         assertThat(maxEn.dateText).contains("May")
         assertThat(erikaEn.monthName).isEqualTo("December")
         assertThat(erikaEn.dateText).isEqualTo("3 December")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `uiState reactively updates non-birthday event colors when settings change`() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val settingsFlow = MutableStateFlow(
+            AppSettings(
+                otherEventsEnabled = true,
+                showOtherEventsInHomeList = true,
+                anniversaryCalendarColor = 0xFFD81B60.toInt(),
+                nameDayCalendarColor = 0xFF457B9D.toInt(),
+            )
+        )
+        whenever(settingsRepository.settings).doReturn(settingsFlow)
+        whenever(contactRepository.otherEventsEnabled).doReturn(MutableStateFlow(true))
+        whenever(contactRepository.showOtherEventsInHomeList).doReturn(MutableStateFlow(true))
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Max",
+                birthday = LocalDate.of(1990, 5, 25),
+                anniversary = LocalDate.of(2015, 5, 20),
+                nameDay = LocalDate.of(NO_YEAR_MARKER, 5, 22),
+            )
+        )
+        whenever(contactRepository.allContacts).doReturn(MutableStateFlow(contacts))
+
+        viewModel = createViewModel(
+            getContactsUseCase = GetContactsUseCase(testDispatcher),
+            defaultDispatcher = testDispatcher,
+        )
+
+        val collectedStates = mutableListOf<HomeUiState>()
+        val collectJob = launch(testDispatcher) {
+            viewModel.uiState.collect { collectedStates.add(it) }
+        }
+        advanceUntilIdle()
+
+        val initialContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(initialContacts.first { it.eventType == EventType.BIRTHDAY }.eventColor).isNull()
+        assertThat(initialContacts.first { it.eventType == EventType.ANNIVERSARY }.eventColor)
+            .isEqualTo(0xFFD81B60.toInt())
+        assertThat(initialContacts.first { it.eventType == EventType.NAME_DAY }.eventColor)
+            .isEqualTo(0xFF457B9D.toInt())
+
+        // Update anniversary and name day colors in settings
+        settingsFlow.value = settingsFlow.value.copy(
+            anniversaryCalendarColor = 0xFF4CAF50.toInt(),
+            nameDayCalendarColor = 0xFFFF9800.toInt(),
+        )
+        advanceUntilIdle()
+
+        val updatedContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(updatedContacts.first { it.eventType == EventType.ANNIVERSARY }.eventColor)
+            .isEqualTo(0xFF4CAF50.toInt())
+        assertThat(updatedContacts.first { it.eventType == EventType.NAME_DAY }.eventColor)
+            .isEqualTo(0xFFFF9800.toInt())
 
         collectJob.cancel()
     }

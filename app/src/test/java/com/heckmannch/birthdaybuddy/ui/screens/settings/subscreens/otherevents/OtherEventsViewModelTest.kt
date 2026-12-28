@@ -11,6 +11,7 @@ import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.GetDetectedOtherEventsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.SyncCalendarUseCase
+import com.heckmannch.birthdaybuddy.domain.usecase.UpdateCalendarColorUseCase
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
@@ -37,6 +38,7 @@ class OtherEventsViewModelTest {
     private val settingsRepository: SettingsRepository = mock()
     private val contactRepository: ContactRepository = mock()
     private val syncCalendarUseCase: SyncCalendarUseCase = mock()
+    private val updateCalendarColorUseCase: UpdateCalendarColorUseCase = mock()
     private val permissionChecker: PermissionChecker = mock()
     private lateinit var getDetectedOtherEventsUseCase: GetDetectedOtherEventsUseCase
 
@@ -60,18 +62,21 @@ class OtherEventsViewModelTest {
         settingsRepository = settingsRepository,
         contactRepository = contactRepository,
         syncCalendarUseCase = syncCalendarUseCase,
+        updateCalendarColorUseCase = updateCalendarColorUseCase,
         getDetectedOtherEventsUseCase = getDetectedOtherEventsUseCase,
         permissionChecker = permissionChecker,
         defaultDispatcher = mainDispatcherRule.testDispatcher,
     )
 
     @Test
-    fun `uiState reflects otherEventsEnabled and detected events from contacts`() = runTest {
+    fun `uiState reflects otherEventsEnabled, detected events, and resolved colors`() = runTest {
         val customKey = ContactLabels.customEventLabel("Jahrestag")
         val settings = AppSettings(
             otherEventsEnabled = true,
             showOtherEventsInHomeList = true,
             disabledOtherEventLabels = listOf(customKey),
+            anniversaryCalendarColor = 0xFFE91E63.toInt(),
+            customEventCalendarColors = mapOf(customKey to 0xFF4CAF50.toInt()),
         )
         val contacts = listOf(
             Contact(
@@ -95,11 +100,13 @@ class OtherEventsViewModelTest {
                 eventKey = ContactLabels.LABEL_ANNIVERSARY,
                 contactCount = 1,
                 isEnabled = true,
+                color = 0xFFE91E63.toInt(),
             ),
             DetectedOtherEventUiModel(
                 eventKey = customKey,
                 contactCount = 1,
                 isEnabled = false,
+                color = 0xFF4CAF50.toInt(),
             ),
         ).inOrder()
     }
@@ -206,5 +213,17 @@ class OtherEventsViewModelTest {
         assertThat(updated.showOtherEventsInHomeList).isTrue()
         verify(contactRepository, never()).syncContacts()
         verify(syncCalendarUseCase, never()).invoke()
+    }
+
+    @Test
+    fun `UpdateEventColor delegates to UpdateCalendarColorUseCase`() = runTest {
+        val viewModel = createViewModel()
+        val newColor = 0xFFD81B60.toInt()
+
+        viewModel.onIntent(
+            OtherEventsIntent.UpdateEventColor(ContactLabels.LABEL_ANNIVERSARY, newColor)
+        )
+
+        verify(updateCalendarColorUseCase).invoke(ContactLabels.LABEL_ANNIVERSARY, newColor)
     }
 }

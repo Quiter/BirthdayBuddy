@@ -292,9 +292,7 @@
     <string name="calendar_colors_section_title">Kalenderfarben</string>
     <string name="calendar_color_picker_title">Kalenderfarbe wählen</string>
     <string name="calendar_color_birthdays">Farbe für Geburtstagskalender</string>
-    <string name="calendar_color_anniversaries">Farbe für Hochzeitstagskalender</string>
-    <string name="calendar_color_namedays">Farbe für Namenstagskalender</string>
-    <string name="calendar_color_custom_event">Farbe für %1$s</string>
+    <string name="calendar_colors_other_events_hint">Farben für weitere Ereignisse (z. B. Hochzeitstage und Namenstage) werden unter „Weitere Ereignisse“ festgelegt.</string>
 
     <!-- Calendar Event Strings -->
     <string name="calendar_event_title">%1$s hat Geburtstag</string>
@@ -327,6 +325,9 @@
     <string name="settings_other_events_title">Weitere Ereignisse</string>
     <string name="settings_other_events_desc">Hochzeitstage, Namenstage und eigene Datumsfelder verwalten</string>
     <string name="other_events_section_detected">Gefundene Ereignisse</string>
+    <string name="other_events_color_picker_title">Ereignisfarbe wählen</string>
+    <string name="other_events_change_color_desc">Farbe für %1$s wählen</string>
+    <string name="other_events_colors_footer">Die gewählte Farbe wird sowohl für die Karten in der App als auch bei aktiver Kalendersynchronisation verwendet.</string>
     <string name="other_events_empty_title">Keine weiteren Ereignisse gefunden</string>
     <string name="other_events_empty_desc">In deinen System-Kontakten wurden bisher keine zusätzlichen Datumsfelder (wie Hochzeitstag, Namenstag oder eigene Ereignisse) gefunden.</string>
     <string name="home_filter_anniversary">Hochzeitstag</string>

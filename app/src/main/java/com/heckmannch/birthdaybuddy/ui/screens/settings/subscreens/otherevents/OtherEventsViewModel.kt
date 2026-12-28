@@ -9,6 +9,7 @@ import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.GetDetectedOtherEventsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.SyncCalendarUseCase
+import com.heckmannch.birthdaybuddy.domain.usecase.UpdateCalendarColorUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -34,6 +35,7 @@ class OtherEventsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val contactRepository: ContactRepository,
     private val syncCalendarUseCase: SyncCalendarUseCase,
+    private val updateCalendarColorUseCase: UpdateCalendarColorUseCase,
     getDetectedOtherEventsUseCase: GetDetectedOtherEventsUseCase,
     private val permissionChecker: PermissionChecker,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -60,7 +62,8 @@ class OtherEventsViewModel @Inject constructor(
         otherEventsEnabledFlow,
         showOtherEventsInHomeListFlow,
         detectedEventsFlow,
-    ) { otherEventsEnabled, showOtherEventsInHomeList, detectedEvents ->
+        settingsRepository.settings,
+    ) { otherEventsEnabled, showOtherEventsInHomeList, detectedEvents, settings ->
         OtherEventsUiState(
             otherEventsEnabled = otherEventsEnabled,
             showOtherEventsInHomeList = showOtherEventsInHomeList,
@@ -69,6 +72,7 @@ class OtherEventsViewModel @Inject constructor(
                     eventKey = event.eventKey,
                     contactCount = event.contactCount,
                     isEnabled = event.isEnabled,
+                    color = settings.calendarColorForEvent(event.eventKey),
                 )
             },
         )
@@ -87,6 +91,10 @@ class OtherEventsViewModel @Inject constructor(
             is OtherEventsIntent.SetEventLabelEnabled -> setEventLabelEnabled(
                 eventKey = intent.eventKey,
                 enabled = intent.enabled,
+            )
+            is OtherEventsIntent.UpdateEventColor -> updateEventColor(
+                eventKey = intent.eventKey,
+                color = intent.color,
             )
         }
     }
@@ -166,6 +174,20 @@ class OtherEventsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Updates the unified color for a non-birthday event category in app settings and,
+     * if calendar synchronization is active, updates the corresponding system calendar color.
+     */
+    private fun updateEventColor(eventKey: String, color: Int) = viewModelScope.launch {
+        try {
+            updateCalendarColorUseCase(eventKey, color)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to update event color for $eventKey", e)
+        }
+    }
+
     private companion object {
         private const val TAG = "OtherEventsViewModel"
     }
@@ -175,4 +197,5 @@ sealed interface OtherEventsIntent {
     data class SetOtherEventsEnabled(val enabled: Boolean) : OtherEventsIntent
     data class SetShowOtherEventsInHomeList(val enabled: Boolean) : OtherEventsIntent
     data class SetEventLabelEnabled(val eventKey: String, val enabled: Boolean) : OtherEventsIntent
+    data class UpdateEventColor(val eventKey: String, val color: Int) : OtherEventsIntent
 }

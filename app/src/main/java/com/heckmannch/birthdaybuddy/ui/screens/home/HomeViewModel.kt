@@ -4,12 +4,15 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.heckmannch.birthdaybuddy.di.DefaultDispatcher
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
+import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.GiftIdea
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
+import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
@@ -95,6 +98,7 @@ class HomeViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
     private val giftIdeaRepository: GiftIdeaRepository,
     private val coupleRepository: CoupleRepository,
+    private val settingsRepository: SettingsRepository,
     getContactsUseCase: GetContactsUseCase,
     private val contactUiMapper: ContactUiMapper,
     private val coupleSuggestionUiMapper: CoupleSuggestionUiMapper,
@@ -234,26 +238,75 @@ class HomeViewModel @Inject constructor(
     )
 
     /**
-     * Reactive presentation stream transforming domain contacts into UI-ready [ContactUiModel]s,
-     * computing remaining days, age calculations, relationship states, and locale-aware date/month
-     * formatting via [TimeRepository.currentLocale].
+     * Compact snapshot of user-configured non-birthday event colors observed from [SettingsRepository],
+     * isolated with `distinctUntilChanged` so unrelated settings changes do not trigger remapping.
      */
-    private val uiContacts: Flow<List<ContactUiModel>> = combine(
-        filteredContacts,
+    private data class EventColorSettings(
+        val anniversaryColor: Int = AppSettings.DEFAULT_ANNIVERSARY_CALENDAR_COLOR,
+        val nameDayColor: Int = AppSettings.DEFAULT_NAMEDAY_CALENDAR_COLOR,
+        val customColors: Map<String, Int> = emptyMap(),
+    ) {
+        fun colorForEvent(eventKey: String): Int = when (eventKey) {
+            ContactLabels.LABEL_ANNIVERSARY -> anniversaryColor
+            ContactLabels.LABEL_NAME_DAY -> nameDayColor
+            else -> customColors[eventKey] ?: AppSettings.DEFAULT_CUSTOM_EVENT_CALENDAR_COLOR
+        }
+    }
+
+    private val eventColorSettings: Flow<EventColorSettings> = settingsRepository.settings
+        .map { settings ->
+            EventColorSettings(
+                anniversaryColor = settings.anniversaryCalendarColor,
+                nameDayColor = settings.nameDayCalendarColor,
+                customColors = settings.customEventCalendarColors,
+            )
+        }
+        .distinctUntilChanged()
+        .flowOn(defaultDispatcher)
+
+    private val mappingContext = combine(
         timeRepository.currentDate,
         timeRepository.currentLocale,
         _userUiState.map { it.selectedLabel }.distinctUntilChanged(),
         labelSettingsState,
-    ) { contacts, today, locale, selectedLabel, settings ->
+        eventColorSettings,
+    ) { today, locale, selectedLabel, settings, eventColors ->
+        MappingContext(
+            today = today,
+            locale = locale,
+            selectedLabel = selectedLabel,
+            labelSettings = settings,
+            eventColors = eventColors,
+        )
+    }.flowOn(defaultDispatcher)
+
+    private data class MappingContext(
+        val today: java.time.LocalDate,
+        val locale: java.util.Locale,
+        val selectedLabel: String?,
+        val labelSettings: GetContactsUseCase.LabelSettingsState,
+        val eventColors: EventColorSettings,
+    )
+
+    /**
+     * Reactive presentation stream transforming domain contacts into UI-ready [ContactUiModel]s,
+     * computing remaining days, age calculations, relationship states, user-configured event colors,
+     * and locale-aware date/month formatting via [TimeRepository.currentLocale].
+     */
+    private val uiContacts: Flow<List<ContactUiModel>> = combine(
+        filteredContacts,
+        mappingContext,
+    ) { contacts, context ->
         contactUiMapper.mapToUiModels(
             contacts = contacts,
-            today = today,
-            selectedLabel = selectedLabel,
-            labelsEnabled = settings.labelsEnabled,
-            otherEventsEnabled = settings.otherEventsEnabled,
-            disabledOtherEventLabels = settings.disabledOtherEventLabels + settings.ignoredLabels,
-            showOtherEventsInHomeList = settings.showOtherEventsInHomeList,
-            locale = locale,
+            today = context.today,
+            selectedLabel = context.selectedLabel,
+            labelsEnabled = context.labelSettings.labelsEnabled,
+            otherEventsEnabled = context.labelSettings.otherEventsEnabled,
+            disabledOtherEventLabels = context.labelSettings.disabledOtherEventLabels + context.labelSettings.ignoredLabels,
+            showOtherEventsInHomeList = context.labelSettings.showOtherEventsInHomeList,
+            eventColorResolver = context.eventColors::colorForEvent,
+            locale = context.locale,
         )
     }.flowOn(defaultDispatcher)
 

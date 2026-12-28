@@ -483,4 +483,50 @@ class ContactUiMapperTest {
         assertThat(result[0].eventType).isEqualTo(EventType.BIRTHDAY)
         assertThat(result[0].dateText).isEqualTo("-")
     }
+
+    @Test
+    fun `mapToUiModels - assigns resolved event colors to non-birthday events and null to birthdays`() {
+        val customKey = ContactLabels.customEventLabel("Jahrestag")
+        val colors = mapOf(
+            ContactLabels.LABEL_ANNIVERSARY to 0xFFD81B60.toInt(),
+            ContactLabels.LABEL_NAME_DAY to 0xFF457B9D.toInt(),
+            customKey to 0xFF4CAF50.toInt(),
+        )
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                birthday = LocalDate.of(1990, 5, 25),
+                anniversary = LocalDate.of(2020, 5, 18),
+                nameDay = LocalDate.of(NO_YEAR_MARKER, 5, 20),
+                customEvents = mapOf(customKey to LocalDate.of(2022, 5, 22)),
+                spouseLookupKey = "k2",
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Bob",
+                anniversary = LocalDate.of(2020, 5, 18),
+                spouseLookupKey = "k1",
+            ),
+        )
+
+        val result = mapper.mapToUiModels(
+            contacts = contacts,
+            today = today,
+            selectedLabel = null,
+            labelsEnabled = true,
+            otherEventsEnabled = true,
+            showOtherEventsInHomeList = true,
+            eventColorResolver = { key -> colors.getValue(key) },
+        )
+
+        assertThat(result.first { it.eventType == EventType.BIRTHDAY }.eventColor).isNull()
+        val coupleAnniversary = result.first { it.eventType == EventType.ANNIVERSARY }
+        assertThat(coupleAnniversary.isCouple).isTrue()
+        assertThat(coupleAnniversary.eventColor).isEqualTo(0xFFD81B60.toInt())
+        assertThat(result.first { it.eventType == EventType.NAME_DAY }.eventColor).isEqualTo(0xFF457B9D.toInt())
+        assertThat(result.first { it.eventType == EventType.CUSTOM }.eventColor).isEqualTo(0xFF4CAF50.toInt())
+    }
 }

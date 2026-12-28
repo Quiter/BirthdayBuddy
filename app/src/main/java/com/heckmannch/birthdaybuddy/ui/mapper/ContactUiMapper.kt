@@ -1,6 +1,7 @@
 package com.heckmannch.birthdaybuddy.ui.mapper
 
 import android.text.format.DateFormat
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.EventType
@@ -82,6 +83,7 @@ class ContactUiMapper @Inject constructor() {
         today: LocalDate,
         eventType: EventType,
         customEventKey: String? = null,
+        eventColorResolver: (String) -> Int = DEFAULT_EVENT_COLOR_RESOLVER,
         locale: Locale = Locale.getDefault(),
     ): ContactUiModel {
         val eventDate = when (eventType) {
@@ -96,6 +98,11 @@ class ContactUiMapper @Inject constructor() {
             EventType.CUSTOM -> customEventKey
             EventType.BIRTHDAY -> null
         }
+        val resolvedEventColor = if (eventType == EventType.BIRTHDAY) {
+            null
+        } else {
+            resolvedEventKey?.let(eventColorResolver)
+        }
         return buildUiModel(
             contact = contact,
             today = today,
@@ -103,6 +110,7 @@ class ContactUiMapper @Inject constructor() {
             id = contact.lookupKey,
             eventType = eventType,
             eventKey = resolvedEventKey,
+            eventColor = resolvedEventColor,
             locale = locale,
         )
     }
@@ -114,6 +122,7 @@ class ContactUiMapper @Inject constructor() {
         id: String,
         eventType: EventType = EventType.BIRTHDAY,
         eventKey: String? = null,
+        eventColor: Int? = null,
         locale: Locale = Locale.getDefault(),
     ): ContactUiModel {
         val formatters = getFormatters(locale)
@@ -147,13 +156,14 @@ class ContactUiMapper @Inject constructor() {
             birthdayTier = BirthdayTier.from(nextAgeValue),
             eventType = eventType,
             eventKey = eventKey,
+            eventColor = eventColor,
         )
     }
 
     /**
      * Maps a filtered list of domain [Contact] models to their corresponding [ContactUiModel]s,
-     * applying couple pairing/merging for anniversaries, resolving standard or custom event types,
-     * and formatting date and month strings according to [locale].
+     * applying couple pairing/merging for anniversaries, resolving standard or custom event types
+     * and their configured event colors, and formatting date and month strings according to [locale].
      *
      * When labels are disabled, or when [showOtherEventsInHomeList] is enabled while viewing the
      * unfiltered home list or a regular user label, all enabled non-birthday events are expanded
@@ -167,6 +177,7 @@ class ContactUiMapper @Inject constructor() {
         otherEventsEnabled: Boolean,
         disabledOtherEventLabels: Set<String> = emptySet(),
         showOtherEventsInHomeList: Boolean = false,
+        eventColorResolver: (String) -> Int = DEFAULT_EVENT_COLOR_RESOLVER,
         locale: Locale = Locale.getDefault(),
     ): List<ContactUiModel> {
         val isSpecificEventOrNoBirthdayFilter =
@@ -197,6 +208,7 @@ class ContactUiMapper @Inject constructor() {
                 .toList()
 
             val nameDays = if (nameDayEnabled) {
+                val nameDayColor = eventColorResolver(ContactLabels.LABEL_NAME_DAY)
                 contacts.asSequence()
                     .filter { it.nameDay != null }
                     .map {
@@ -207,6 +219,7 @@ class ContactUiMapper @Inject constructor() {
                             id = "${it.lookupKey}_${ContactLabels.LABEL_NAME_DAY}",
                             eventType = EventType.NAME_DAY,
                             eventKey = ContactLabels.LABEL_NAME_DAY,
+                            eventColor = nameDayColor,
                             locale = locale,
                         ).let { model ->
                             if (preserveLabels) model else model.copy(labels = emptyList())
@@ -221,6 +234,7 @@ class ContactUiMapper @Inject constructor() {
                     today = today,
                     mergeLabels = preserveLabels,
                     uniqueIdSuffix = true,
+                    eventColorResolver = eventColorResolver,
                     locale = locale,
                 )
             } else emptyList()
@@ -238,6 +252,7 @@ class ContactUiMapper @Inject constructor() {
                                     id = "${contact.lookupKey}_$key",
                                     eventType = EventType.CUSTOM,
                                     eventKey = key,
+                                    eventColor = eventColorResolver(key),
                                     locale = locale,
                                 ).let { model ->
                                     if (preserveLabels) model else model.copy(labels = emptyList())
@@ -273,12 +288,21 @@ class ContactUiMapper @Inject constructor() {
                         today = today,
                         mergeLabels = true,
                         uniqueIdSuffix = false,
+                        eventColorResolver = eventColorResolver,
                         locale = locale,
                     )
                 }
 
                 selectedLabel == ContactLabels.LABEL_NAME_DAY -> {
-                    contacts.map { toUiModelForEvent(it, today, EventType.NAME_DAY, locale = locale) }
+                    contacts.map {
+                        toUiModelForEvent(
+                            contact = it,
+                            today = today,
+                            eventType = EventType.NAME_DAY,
+                            eventColorResolver = eventColorResolver,
+                            locale = locale,
+                        )
+                    }
                 }
 
                 selectedLabel != null && ContactLabels.isDynamicCustomEventKey(selectedLabel) -> {
@@ -288,6 +312,7 @@ class ContactUiMapper @Inject constructor() {
                             today = today,
                             eventType = EventType.CUSTOM,
                             customEventKey = selectedLabel,
+                            eventColorResolver = eventColorResolver,
                             locale = locale,
                         )
                     }
@@ -310,6 +335,7 @@ class ContactUiMapper @Inject constructor() {
         today: LocalDate,
         mergeLabels: Boolean,
         uniqueIdSuffix: Boolean,
+        eventColorResolver: (String) -> Int = DEFAULT_EVENT_COLOR_RESOLVER,
         locale: Locale = Locale.getDefault(),
     ): List<ContactUiModel> {
         val processedKeys = mutableSetOf<String>()
@@ -327,8 +353,20 @@ class ContactUiMapper @Inject constructor() {
                 processedKeys.add(contact.lookupKey)
                 processedKeys.add(spouse.lookupKey)
 
-                val uiModelA = toUiModelForEvent(contact, today, EventType.ANNIVERSARY, locale = locale)
-                val uiModelB = toUiModelForEvent(spouse, today, EventType.ANNIVERSARY, locale = locale)
+                val uiModelA = toUiModelForEvent(
+                    contact = contact,
+                    today = today,
+                    eventType = EventType.ANNIVERSARY,
+                    eventColorResolver = eventColorResolver,
+                    locale = locale,
+                )
+                val uiModelB = toUiModelForEvent(
+                    contact = spouse,
+                    today = today,
+                    eventType = EventType.ANNIVERSARY,
+                    eventColorResolver = eventColorResolver,
+                    locale = locale,
+                )
 
                 val mergedId = if (uniqueIdSuffix) {
                     "${contact.lookupKey}_${spouse.lookupKey}_${ContactLabels.LABEL_ANNIVERSARY}"
@@ -365,11 +403,18 @@ class ContactUiMapper @Inject constructor() {
                     birthdayTier = uiModelA.birthdayTier,
                     eventType = EventType.ANNIVERSARY,
                     eventKey = ContactLabels.LABEL_ANNIVERSARY,
+                    eventColor = uiModelA.eventColor,
                 )
                 list.add(mergedModel)
             } else {
                 processedKeys.add(contact.lookupKey)
-                val single = toUiModelForEvent(contact, today, EventType.ANNIVERSARY, locale = locale).let { model ->
+                val single = toUiModelForEvent(
+                    contact = contact,
+                    today = today,
+                    eventType = EventType.ANNIVERSARY,
+                    eventColorResolver = eventColorResolver,
+                    locale = locale,
+                ).let { model ->
                     if (uniqueIdSuffix) {
                         model.copy(id = "${contact.lookupKey}_${ContactLabels.LABEL_ANNIVERSARY}")
                     } else {
@@ -380,5 +425,12 @@ class ContactUiMapper @Inject constructor() {
             }
         }
         return list
+    }
+
+    private companion object {
+        val DEFAULT_SETTINGS = AppSettings()
+        val DEFAULT_EVENT_COLOR_RESOLVER: (String) -> Int = { eventKey ->
+            DEFAULT_SETTINGS.calendarColorForEvent(eventKey)
+        }
     }
 }
