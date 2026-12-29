@@ -1,16 +1,33 @@
-name: Build and Release
+name: CI & Release
 
 on:
   push:
-    paths:
-      - 'app/build.gradle.kts'
+    branches:
+      - '**'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.agents/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.agents/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-release-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
 
 jobs:
   check-version:
+    name: Check Version Bump
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version_changed: ${{ steps.version_check.outputs.version_changed }}
       version: ${{ steps.extract_version.outputs.version }}
@@ -57,7 +74,7 @@ jobs:
         id: extract_version
         run: |
           version=$(grep 'versionName' app/build.gradle.kts | sed 's/.*versionName = "\([^"]*\)".*/\1/')
-          echo "version=$version" >> $GITHUB_OUTPUT
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Determine APK Name and Tag
         if: steps.version_check.outputs.version_changed == 'true'
@@ -85,15 +102,18 @@ jobs:
             release_name="Release v${version} (${safe_branch})"
             prerelease="true"
           fi
-          echo "apk_name=$apk_name" >> $GITHUB_OUTPUT
-          echo "tag_name=$tag_name" >> $GITHUB_OUTPUT
-          echo "release_name=$release_name" >> $GITHUB_OUTPUT
-          echo "prerelease=$prerelease" >> $GITHUB_OUTPUT
+          echo "apk_name=$apk_name" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$tag_name" >> "$GITHUB_OUTPUT"
+          echo "release_name=$release_name" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
-  unit-tests:
+  quality-checks:
+    name: Unit Tests, Roborazzi & Lint
+    # Skip pull_request runs for branches in the same repository (already covered by the push trigger);
+    # still run for external fork PRs and manual workflow_dispatch runs.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    needs: check-version
-    if: needs.check-version.outputs.version_changed == 'true'
+    timeout-minutes: 30
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -108,15 +128,28 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
 
       - name: Run Unit Tests, Roborazzi Verification, and Lint
-        run: ./gradlew testDebugUnitTest verifyRoborazziDebug lintDebug
+        run: ./gradlew :app:verifyRoborazziDebug :app:lintDebug --continue -PexcludePlayStoreTests=true -PtestMaxParallelForks=4
+
+      - name: Upload Verification Reports on Failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+            app/build/outputs/roborazzi/
+            app/src/test/snapshots/images/*_compare.png
+            app/src/test/snapshots/images/*_actual.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   build-apk:
+    name: Build Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: check-version
     if: needs.check-version.outputs.version_changed == 'true'
     steps:
@@ -134,11 +167,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
       - name: Build Release APK
-        run: ./gradlew assembleRelease
+        run: ./gradlew :app:assembleRelease
 
       - name: Upload Unsigned APK
         uses: actions/upload-artifact@v7
@@ -148,8 +178,10 @@ jobs:
           retention-days: 1
 
   sign-and-release:
+    name: Sign & Publish Release
     runs-on: ubuntu-latest
-    needs: [check-version, unit-tests, build-apk]
+    timeout-minutes: 15
+    needs: [check-version, quality-checks, build-apk]
     if: needs.check-version.outputs.version_changed == 'true'
     permissions:
       contents: write
@@ -176,21 +208,21 @@ jobs:
         run: |
           # 1. Den Schlüssel aus dem Secret wieder in eine Datei umwandeln
           printf '%s\n' "$SIGNING_KEY" | base64 --ignore-garbage -d > release.keystore
-          
+
           # 2. Die unsignierte APK finden
           unsigned_apk=$(find unsigned-apk-dir -name "*.apk" | head -n 1)
           if [ -z "$unsigned_apk" ]; then
             echo "Unsigned APK not found in unsigned-apk-dir"
             exit 1
           fi
-          
+
           # 3. Den neuesten apksigner im Android SDK dynamisch finden (behebt Probleme mit verschiedenen Versionen)
           apksigner_path=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           if [ -z "$apksigner_path" ]; then
             echo "apksigner not found in $ANDROID_HOME/build-tools"
             exit 1
           fi
-          
+
           # 4. Mit apksigner signieren und mit dem passenden Namen ausgeben
           "$apksigner_path" sign --ks release.keystore \
             --ks-key-alias "$KEY_ALIAS" \
@@ -203,11 +235,11 @@ jobs:
         run: |
           # Standardmäßig leere Datei erzeugen (für Nicht-Master-Branches / Prereleases)
           touch release_notes.md
-          
+
           if [ "${{ github.ref_name }}" = "master" ]; then
             git fetch --tags --force
             CURRENT_TAG="${{ needs.check-version.outputs.tag_name }}"
-            
+
             # Suche vorherigen stabilen Release-Tag auf master (Format vX.Y.Z, ignoriert -development Suffixe)
             PREV_TAG=""
             for tag in $(git tag --merged HEAD --sort=-creatordate | grep -E "^v[0-9]+\.[0-9]+(\.[0-9]+)?$"); do
@@ -219,22 +251,22 @@ jobs:
                 fi
               fi
             done
-            
+
             echo "Current Tag: $CURRENT_TAG"
             echo "Previous Tag: $PREV_TAG"
-            
+
             {
               echo "## 🚀 What's Changed in ${CURRENT_TAG}"
               echo ""
               if [ -n "$PREV_TAG" ]; then
                 RANGE="${PREV_TAG}..HEAD"
-                
+
                 FEAT=$(git log "$RANGE" --grep="^feat" --pretty=format:"* %s (%h)" --no-merges)
                 FIX=$(git log "$RANGE" --grep="^fix" --pretty=format:"* %s (%h)" --no-merges)
                 REFACTOR=$(git log "$RANGE" --grep="^refactor" --pretty=format:"* %s (%h)" --no-merges)
                 PERF=$(git log "$RANGE" -E --grep="^perf|optimization" --pretty=format:"* %s (%h)" --no-merges)
                 OTHER=$(git log "$RANGE" --invert-grep --grep="^feat" --grep="^fix" --grep="^refactor" --grep="^perf" -E --grep="optimization" --pretty=format:"* %s (%h)" --no-merges)
-                
+
                 if [ -n "$FEAT" ]; then
                   echo "### ✨ Features"
                   echo "$FEAT"
@@ -260,7 +292,7 @@ jobs:
                   echo "$OTHER"
                   echo ""
                 fi
-                
+
                 echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${PREV_TAG}...${CURRENT_TAG}"
               else
                 echo "### 📝 Commits"

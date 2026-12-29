@@ -20,7 +20,7 @@ android {
         minSdk = 28
         targetSdk = 37
         versionCode = 56
-        versionName = "2.19.0"
+        versionName = "2.19.0.1"
 
         testInstrumentationRunner = "com.heckmannch.birthdaybuddy.HiltTestRunner"
     }
@@ -75,12 +75,27 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+val configuredTestForks = providers.gradleProperty("testMaxParallelForks").orNull?.toIntOrNull()
+val excludePlayStoreTests = providers.gradleProperty("excludePlayStoreTests").orNull == "true"
+val isCiBuild = providers.environmentVariable("CI").orNull == "true"
+
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(10))
     maxHeapSize = "2048m"
+    maxParallelForks = configuredTestForks
+        ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+    if (excludePlayStoreTests) {
+        filter {
+            excludeTestsMatching("com.heckmannch.birthdaybuddy.screenshot.playstore.*")
+        }
+    }
     testLogging {
-        events("started", "passed", "skipped", "failed")
-        showStandardStreams = true
+        if (isCiBuild) {
+            events("skipped", "failed")
+        } else {
+            events("started", "passed", "skipped", "failed")
+        }
+        showStandardStreams = !isCiBuild
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }

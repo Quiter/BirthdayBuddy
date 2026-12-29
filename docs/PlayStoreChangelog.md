@@ -10,8 +10,32 @@
 
 ---
 
-## 📝 Aktuelle Vorlage (v2.16.0)
+## 📝 Aktuelle Vorlage (v2.19.0)
 
+<!--suppress HtmlUnknownTag, HtmlUnknownTag -->
+<en-US>
+- Sort anniversaries, name days & custom events directly into the main list
+- Unified colors for event cards & calendars, customizable in one place
+- Hide empty labels & hide the Labels tab when label management is disabled
+- More reliable notification grouping & guidance for exact alarm permissions
+- Fixed in-app birthday editing, gift idea imports & Android device transfers
+- Better card contrast, silver today highlight & battery-saving widget updates
+</en-US>
+<!--suppress HtmlUnknownTag, HtmlUnknownTag -->
+<de-DE>
+- Weitere Ereignisse optional chronologisch in die Hauptliste einsortieren
+- Einheitliche Farben für Ereigniskarten & Kalender zentral wählbar
+- Leere Labels ausblenden & Tab bei deaktiviertem Label-Management verbergen
+- Zuverlässigere Benachrichtigungsgruppen & direkte Hilfe für exakte Alarme
+- Fixes für Geburtstagsbearbeitung, Geschenkideen-Import & Gerätetransfer
+- Besserer Kartenkontrast, Silber-Highlight & akkuschonende Widget-Updates
+</de-DE>
+
+---
+
+## 📜 Vorherige Versionen
+
+### v2.16.0
 <!--suppress HtmlUnknownTag, HtmlUnknownTag -->
 <en-US>
 - Punctual notifications & reliable midnight widget updates via exact alarms
@@ -30,10 +54,6 @@
 - WhatsApp Business Unterstützung für schnelle Geburtstagswünsche
 - Verbesserte Stabilität und Zuverlässigkeit der Datenverarbeitung
 </de-DE>
-
----
-
-## 📜 Vorherige Versionen
 
 ### v2.15.0
 <!--suppress HtmlUnknownTag, HtmlUnknownTag -->
