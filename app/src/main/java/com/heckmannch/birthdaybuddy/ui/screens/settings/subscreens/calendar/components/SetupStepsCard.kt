@@ -1,9 +1,5 @@
 ﻿package com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.calendar.components
 
-import android.content.Context
-import android.content.Intent
-import android.provider.CalendarContract
-import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,8 +23,7 @@ import com.heckmannch.birthdaybuddy.ui.components.settings.SectionCard
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeMedium
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
-
-private const val TAG = "SetupStepsCard"
+import com.heckmannch.birthdaybuddy.util.openDefaultCalendarApp
 
 /**
  * Displays the progressive, sequential steps required to set up calendar synchronization
@@ -80,7 +75,7 @@ internal fun SetupStepsCard(
 
             if (calendarSyncEnabled && hasPermission) {
                 Button(
-                    onClick = { openDefaultCalendarApp(context) },
+                    onClick = { context.openDefaultCalendarApp() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,29 +89,6 @@ internal fun SetupStepsCard(
                     }
                 }
             }
-        }
-    }
-}
-
-private fun openDefaultCalendarApp(context: Context) {
-    try {
-        val builder = CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
-        android.content.ContentUris.appendId(builder, System.currentTimeMillis())
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            data = builder.build()
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Log.w(TAG, "Standard-Kalenderansicht konnte nicht geöffnet werden, versuche Fallback-Kategorie", e)
-        try {
-            val intent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_APP_CALENDAR)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (e2: Exception) {
-            Log.e(TAG, "Could not open calendar app", e2)
         }
     }
 }

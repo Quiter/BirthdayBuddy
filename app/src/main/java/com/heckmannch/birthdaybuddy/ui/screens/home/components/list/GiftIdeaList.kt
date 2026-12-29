@@ -21,11 +21,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +52,20 @@ import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Editable checklist of gift ideas with debounced text persistence and one-shot focus handling
+ * for newly created ideas.
+ *
+ * @param giftIdeas Current list of gift ideas to display.
+ * @param newlyAddedId ID of a freshly created idea that should receive focus once, or `null`.
+ * @param onAddNewIdea Callback invoked when the user taps the "Add" button.
+ * @param onCheckedChange Callback invoked when a gift idea's checked state toggles.
+ * @param onTextChange Callback invoked when edited gift idea text is committed.
+ * @param onDelete Callback invoked when the user deletes a gift idea.
+ * @param onDone Callback invoked when the user presses IME Next on a gift idea text field.
+ * @param onNewlyAddedIdeaFocused Callback invoked after [newlyAddedId] has been focused so the
+ *   caller can reset it and avoid re-focusing on subsequent re-entries.
+ */
 @Composable
 fun GiftIdeaList(
     giftIdeas: List<GiftIdea>,
@@ -58,6 +74,7 @@ fun GiftIdeaList(
     onCheckedChange: (GiftIdea, Boolean) -> Unit,
     onTextChange: (GiftIdea, String) -> Unit,
     onDelete: (GiftIdea) -> Unit,
+    onNewlyAddedIdeaFocused: (String) -> Unit = {},
     onDone: (GiftIdea) -> Unit,
 ) {
     Column(
@@ -74,6 +91,7 @@ fun GiftIdeaList(
                     onTextChange = { onTextChange(idea, it) },
                     onDelete = { onDelete(idea) },
                     onDone = { currentText -> onDone(idea.copy(text = currentText)) },
+                    onFocused = { onNewlyAddedIdeaFocused(idea.id) },
                 )
             }
         }
@@ -103,6 +121,7 @@ private fun GiftIdeaItem(
     onTextChange: (String) -> Unit,
     onDelete: () -> Unit,
     onDone: (String) -> Unit,
+    onFocused: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
 
@@ -116,11 +135,25 @@ private fun GiftIdeaItem(
     // Speichert in-flight DB-Writes, damit asynchrone Echos aus Room nicht den lokalen State überschreiben.
     val pendingTexts = remember(idea.id) { mutableListOf<String>() }
 
+    val currentOnTextChange by rememberUpdatedState(onTextChange)
+    val currentOnFocused by rememberUpdatedState(onFocused)
+
     fun commitTextChange(text: String) {
         if (!isDeleted && (text != lastSavedText)) {
             lastSavedText = text
             pendingTexts.add(text)
-            onTextChange(text)
+            currentOnTextChange(text)
+        }
+    }
+
+    val currentFlushPendingText by rememberUpdatedState {
+        commitTextChange(localText)
+    }
+
+    // Flush unsaved debounced text when leaving composition (e.g. closing detail pane or scrolling away).
+    DisposableEffect(idea.id) {
+        onDispose {
+            currentFlushPendingText()
         }
     }
 
@@ -149,7 +182,10 @@ private fun GiftIdeaItem(
 
     LaunchedEffect(isNew) {
         if (isNew) {
-            focusRequester.requestFocus()
+            runCatching {
+                focusRequester.requestFocus()
+            }
+            currentOnFocused()
         }
     }
 

@@ -34,6 +34,7 @@ class SystemCalendarDataSourceImpl @Inject constructor(
 
     override suspend fun findCalendarIdByName(calendarName: String): Long? =
         withContext(ioDispatcher) {
+            if (!hasCalendarPermissions()) return@withContext null
             val projection = arrayOf(CalendarContract.Calendars._ID)
             val selection =
                 "${CalendarContract.Calendars.NAME} = ? AND ${CalendarContract.Calendars.ACCOUNT_NAME} = ? AND ${CalendarContract.Calendars.ACCOUNT_TYPE} = ?"

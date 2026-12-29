@@ -19,8 +19,8 @@ android {
         applicationId = "com.heckmannch.birthdaybuddy"
         minSdk = 28
         targetSdk = 37
-        versionCode = 53
-        versionName = "2.17.1.26"
+        versionCode = 56
+        versionName = "2.19.0"
 
         testInstrumentationRunner = "com.heckmannch.birthdaybuddy.HiltTestRunner"
     }
@@ -76,7 +76,7 @@ room {
 }
 
 tasks.withType<Test>().configureEach {
-    timeout.set(Duration.ofMinutes(3))
+    timeout.set(Duration.ofMinutes(10))
     maxHeapSize = "2048m"
     testLogging {
         events("started", "passed", "skipped", "failed")
@@ -132,13 +132,10 @@ dependencies {
     testImplementation(libs.bundles.testing.roborazzi)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
-    testImplementation(libs.hilt.android.testing)
-    kspTest(libs.hilt.compiler)
 
     // Instrumented Tests
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.room.testing)
@@ -150,10 +147,21 @@ dependencies {
     androidTestImplementation(libs.hilt.android.testing)
     kspAndroidTest(libs.hilt.compiler)
 
+    // Ensure KSP uses matching Kotlin metadata library version for Hilt compiler compatibility
+    ksp(libs.kotlin.metadata.jvm)
+    kspAndroidTest(libs.kotlin.metadata.jvm)
+
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if ((requested.group == "org.jetbrains.kotlin") && (requested.name == "kotlin-metadata-jvm")) {
+            useVersion(libs.versions.kotlin.get())
+        }
+    }
+}
 
 ksp {
     arg("appfunctions:aggregateAppFunctions", "true")

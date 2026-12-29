@@ -21,7 +21,9 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.check
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -116,7 +118,7 @@ class GiftIdeaBackupManagerTest {
 
         // Then
         assertThat(count).isEqualTo(1)
-        verify(contactUserDataDao).upsertUserDataList(org.mockito.kotlin.check { list ->
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
             assertThat(list).hasSize(1)
             val ideas = com.heckmannch.birthdaybuddy.data.local.GiftIdeaConverters().toGiftIdeaList(list[0].giftIdeasJson)
             assertThat(ideas).hasSize(1)
@@ -138,7 +140,7 @@ class GiftIdeaBackupManagerTest {
 
         // Then
         assertThat(count).isEqualTo(1)
-        verify(contactUserDataDao).upsertUserDataList(org.mockito.kotlin.check { list ->
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
             assertThat(list).hasSize(1)
             assertThat(list[0].lookupKey).isEqualTo("correct_key")
         })
@@ -163,7 +165,7 @@ class GiftIdeaBackupManagerTest {
 
         // Then
         assertThat(count).isEqualTo(1)
-        verify(contactUserDataDao).upsertUserDataList(org.mockito.kotlin.check { list ->
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
             assertThat(list).hasSize(1)
             assertThat(list[0].lookupKey).isEqualTo("key1")
             assertThat(list[0].spouseLookupKey).isEqualTo("spouse_key")
@@ -180,5 +182,259 @@ class GiftIdeaBackupManagerTest {
 
         // Then
         assertThat(count).isEqualTo(-1)
+    }
+
+    @Test
+    fun `importGiftIdeas should skip entry with JsonObject giftIdeas and import valid entries`() = runTest {
+        // Given
+        val json = """
+            [
+                {"lookupKey": "key1", "fullName": "John Doe", "giftIdeas": {"unexpected": "object"}},
+                {"lookupKey": "key2", "fullName": "Jane Doe", "giftIdeas": [{"text": "Book"}]}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "key1", fullName = "John Doe"),
+            ContactEntity(contactId = "2", lookupKey = "key2", fullName = "Jane Doe"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then
+        assertThat(count).isEqualTo(1)
+        io.mockk.verify(atLeast = 1) { android.util.Log.w(any(), any<String>()) }
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
+            assertThat(list).hasSize(1)
+            assertThat(list[0].lookupKey).isEqualTo("key2")
+        })
+    }
+
+    @Test
+    fun `importGiftIdeas should skip entry with non-primitive lookupKey or fullName and import valid entries`() = runTest {
+        // Given
+        val json = """
+            [
+                {"lookupKey": {"bad": 1}, "fullName": ["bad"], "giftIdeas": [{"text": "Ignored"}]},
+                {"lookupKey": "key1", "fullName": "John Doe", "giftIdeas": [{"text": "Book"}]}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "key1", fullName = "John Doe"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then
+        assertThat(count).isEqualTo(1)
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
+            assertThat(list).hasSize(1)
+            assertThat(list[0].lookupKey).isEqualTo("key1")
+        })
+    }
+
+    @Test
+    fun `importGiftIdeas should not match blank lookupKey or blank fullName`() = runTest {
+        // Given
+        val json = """
+            [
+                {"lookupKey": "", "fullName": "", "giftIdeas": [{"text": "Book"}]},
+                {"lookupKey": "   ", "fullName": "   ", "giftIdeas": [{"text": "Flowers"}]},
+                {"lookupKey": "unknown_key", "fullName": "", "giftIdeas": [{"text": "Mug"}]}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "", fullName = ""),
+            ContactEntity(contactId = "2", lookupKey = "key_blank_name", fullName = ""),
+            ContactEntity(contactId = "3", lookupKey = "key_ws_name", fullName = "   "),
+            ContactEntity(contactId = "4", lookupKey = "key1", fullName = "John Doe"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then
+        assertThat(count).isEqualTo(0)
+        verify(contactUserDataDao, never()).upsertUserDataList(any())
+    }
+
+    @Test
+    fun `importGiftIdeas should fallback to fullName when lookupKey is blank`() = runTest {
+        // Given
+        val json = """
+            [
+                {"lookupKey": "   ", "fullName": "John Doe", "giftIdeas": [{"text": "Book"}]}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "   ", fullName = "Other"),
+            ContactEntity(contactId = "2", lookupKey = "key1", fullName = "John Doe"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then
+        assertThat(count).isEqualTo(1)
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
+            assertThat(list).hasSize(1)
+            assertThat(list[0].lookupKey).isEqualTo("key1")
+        })
+    }
+
+    @Test
+    fun `importGiftIdeas should deduplicate multiple entries for same targetLookupKey`() = runTest {
+        // Given
+        val json = """
+            [
+                {"lookupKey": "key1", "fullName": "John Doe", "giftIdeas": [{"text": "First Idea"}]},
+                {"lookupKey": "wrong_key", "fullName": "John Doe", "giftIdeas": [{"text": "Second Idea"}]},
+                {"lookupKey": "key2", "fullName": "Jane Doe", "giftIdeas": [{"text": "Flowers"}]}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "key1", fullName = "John Doe"),
+            ContactEntity(contactId = "2", lookupKey = "key2", fullName = "Jane Doe"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then
+        assertThat(count).isEqualTo(2)
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
+            assertThat(list).hasSize(2)
+            assertThat(list.map { it.lookupKey }).containsExactly("key1", "key2").inOrder()
+            val converters = com.heckmannch.birthdaybuddy.data.local.GiftIdeaConverters()
+            val johnIdeas = converters.toGiftIdeaList(list[0].giftIdeasJson)
+            assertThat(johnIdeas).hasSize(1)
+            assertThat(johnIdeas[0].text).isEqualTo("Second Idea")
+            val janeIdeas = converters.toGiftIdeaList(list[1].giftIdeasJson)
+            assertThat(janeIdeas).hasSize(1)
+            assertThat(janeIdeas[0].text).isEqualTo("Flowers")
+        })
+    }
+
+    @Test
+    fun `importGiftIdeas should persist entries with valid lookupKey when contacts table is empty`() = runTest {
+        // Given: empty contacts table (e.g., before initial sync or without READ_CONTACTS)
+        val json = """
+            [
+                {"lookupKey": "key1", "fullName": "John Doe", "giftIdeas": [{"text": "Book"}, {"text": "Pen"}]},
+                {"lookupKey": "key2", "fullName": "Jane Doe", "giftIdeas": [{"text": "Flowers"}]},
+                {"lookupKey": "", "fullName": "No Lookup Key", "giftIdeas": [{"text": "Ignored"}]},
+                {"lookupKey": "   ", "fullName": "Blank Lookup Key", "giftIdeas": [{"text": "Ignored Too"}]}
+            ]
+        """.trimIndent()
+        val existingUserData = ContactUserData(
+            lookupKey = "key1",
+            giftIdeasJson = "[]",
+            spouseLookupKey = "spouse_key"
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(emptyList())
+        whenever(contactUserDataDao.getAllUserDataImmediate()).thenReturn(listOf(existingUserData))
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then: 3 total gift ideas imported across 2 valid lookupKey entries
+        assertThat(count).isEqualTo(3)
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
+            assertThat(list).hasSize(2)
+            assertThat(list.map { it.lookupKey }).containsExactly("key1", "key2").inOrder()
+            assertThat(list[0].spouseLookupKey).isEqualTo("spouse_key")
+            val converters = com.heckmannch.birthdaybuddy.data.local.GiftIdeaConverters()
+            assertThat(converters.toGiftIdeaList(list[0].giftIdeasJson).map { it.text })
+                .containsExactly("Book", "Pen").inOrder()
+            assertThat(converters.toGiftIdeaList(list[1].giftIdeasJson).map { it.text })
+                .containsExactly("Flowers")
+        })
+    }
+
+    @Test
+    fun `importGiftIdeas should skip ambiguous fullName fallback when multiple contacts share same name`() = runTest {
+        // Given: duplicate names in contacts cache
+        val json = """
+            [
+                {"lookupKey": "outdated_key", "fullName": "Max Mustermann", "giftIdeas": [{"text": "Watch"}, {"text": "Book"}]},
+                {"lookupKey": "", "fullName": "Max Mustermann", "giftIdeas": [{"text": "Shoes"}]}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "key_max_1", fullName = "Max Mustermann"),
+            ContactEntity(contactId = "2", lookupKey = "key_max_2", fullName = "Max Mustermann"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then: neither contact is arbitrarily overwritten
+        assertThat(count).isEqualTo(0)
+        verify(contactUserDataDao, never()).upsertUserDataList(any())
+    }
+
+    @Test
+    fun `importGiftIdeas should still match exact lookupKey while skipping ambiguous fullName fallback`() = runTest {
+        // Given
+        val json = """
+            [
+                {"lookupKey": "key_max_1", "fullName": "Max Mustermann", "giftIdeas": [{"text": "Book"}, {"text": "Mug"}]},
+                {"lookupKey": "stale_key", "fullName": "Max Mustermann", "giftIdeas": [{"text": "Wrong Overwrite"}]},
+                {"lookupKey": "stale_erika", "fullName": "Erika Mustermann", "giftIdeas": [{"text": "Scarf"}]}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "key_max_1", fullName = "Max Mustermann"),
+            ContactEntity(contactId = "2", lookupKey = "key_max_2", fullName = "Max Mustermann"),
+            ContactEntity(contactId = "3", lookupKey = "key_erika", fullName = "Erika Mustermann"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+
+        // Then: 2 ideas for key_max_1 + 1 idea for key_erika = 3; key_max_2 untouched
+        assertThat(count).isEqualTo(3)
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
+            assertThat(list.map { it.lookupKey }).containsExactly("key_max_1", "key_erika").inOrder()
+        })
+    }
+
+    @Test
+    fun `importGiftIdeas should return total count of imported gift ideas across updated contacts`() = runTest {
+        // Given: 2 contacts with 3 and 2 ideas respectively, plus deduplicated overwrite test
+        val json = """
+            [
+                {"lookupKey": "key1", "fullName": "John Doe", "giftIdeas": [{"text": "Old 1"}, {"text": "Old 2"}, {"text": "Old 3"}]},
+                {"lookupKey": "wrong_key", "fullName": "John Doe", "giftIdeas": [{"text": "Final 1"}, {"text": "Final 2"}]},
+                {"lookupKey": "key2", "fullName": "Jane Doe", "giftIdeas": "0|Legacy A;;1|Legacy B;;0|Legacy C"}
+            ]
+        """.trimIndent()
+        val contacts = listOf(
+            ContactEntity(contactId = "1", lookupKey = "key1", fullName = "John Doe"),
+            ContactEntity(contactId = "2", lookupKey = "key2", fullName = "Jane Doe"),
+        )
+        whenever(contactDao.getAllContactsImmediate()).thenReturn(contacts)
+
+        // When
+        val count = manager.importGiftIdeas(json)
+        val emptyCount = manager.importGiftIdeas("[]")
+
+        // Then: 2 persisted ideas for key1 + 3 persisted ideas for key2 = 5 (and 0 for empty array)
+        assertThat(count).isEqualTo(5)
+        assertThat(emptyCount).isEqualTo(0)
+        verify(contactUserDataDao).upsertUserDataList(check { list ->
+            assertThat(list).hasSize(2)
+            val converters = com.heckmannch.birthdaybuddy.data.local.GiftIdeaConverters()
+            assertThat(converters.toGiftIdeaList(list[0].giftIdeasJson)).hasSize(2)
+            assertThat(converters.toGiftIdeaList(list[1].giftIdeasJson)).hasSize(3)
+        })
     }
 }

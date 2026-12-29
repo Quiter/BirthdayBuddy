@@ -3,31 +3,39 @@ package com.heckmannch.birthdaybuddy.ui.screens.home
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
+import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
+import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
-import com.heckmannch.birthdaybuddy.domain.usecase.GetAvailableLabelsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.LinkAsCoupleUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.UnlinkCoupleUseCase
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import com.heckmannch.birthdaybuddy.ui.mapper.ContactUiMapper
 import com.heckmannch.birthdaybuddy.ui.mapper.CoupleSuggestionUiMapper
+import com.heckmannch.birthdaybuddy.ui.model.HomeUiState
 import com.heckmannch.birthdaybuddy.util.Clock
-import com.heckmannch.birthdaybuddy.util.hasYear
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -40,6 +48,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDate
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -61,6 +70,7 @@ class HomeViewModelTest {
     private val contactRepository: ContactRepository = mock()
     private val giftIdeaRepository: GiftIdeaRepository = mock()
     private val coupleRepository: CoupleRepository = mock()
+    private val settingsRepository: SettingsRepository = mock()
     private val clock = FakeClock()
 
     private class FakeClock(var time: Long = 0L) : Clock {
@@ -71,7 +81,6 @@ class HomeViewModelTest {
     private val getContactsUseCase = GetContactsUseCase(mainDispatcherRule.testDispatcher)
     private val contactUiMapper = ContactUiMapper()
     private val coupleSuggestionUiMapper = CoupleSuggestionUiMapper()
-    private val getAvailableLabelsUseCase = GetAvailableLabelsUseCase(mainDispatcherRule.testDispatcher)
     private val getCoupleSuggestionUseCase = GetCoupleSuggestionUseCase(coupleRepository)
     private val linkAsCoupleUseCase = LinkAsCoupleUseCase(coupleRepository)
     private val unlinkCoupleUseCase = UnlinkCoupleUseCase(coupleRepository)
@@ -82,27 +91,32 @@ class HomeViewModelTest {
     @Before
     fun setup() {
         whenever(timeRepository.currentDate).doReturn(MutableStateFlow(today))
+        whenever(timeRepository.currentLocale).doReturn(MutableStateFlow(Locale.getDefault()))
         whenever(contactRepository.labelConfigs).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.allContacts).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.otherEventsEnabled).doReturn(MutableStateFlow(false))
+        whenever(contactRepository.showOtherEventsInHomeList).doReturn(MutableStateFlow(false))
         whenever(contactRepository.disabledOtherEventLabels).doReturn(MutableStateFlow(emptySet()))
         whenever(contactRepository.labelsEnabled).doReturn(MutableStateFlow(true))
         whenever(contactRepository.contactChanges).doReturn(emptyFlow())
         whenever(coupleRepository.potentialCouples).doReturn(MutableStateFlow(emptyList()))
-        whenever(coupleRepository.ignoredCouples).doReturn(MutableStateFlow(emptyList()))
         whenever(coupleRepository.ignoredCouplePairs).doReturn(MutableStateFlow(emptyList()))
+        whenever(settingsRepository.settings).doReturn(MutableStateFlow(AppSettings()))
         whenever(permissionChecker.hasContactsPermission()).doReturn(true)
     }
 
-    private fun createViewModel(): HomeViewModel {
+    private fun createViewModel(
+        getContactsUseCase: GetContactsUseCase = this.getContactsUseCase,
+        defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    ): HomeViewModel {
         return HomeViewModel(
             contactRepository = contactRepository,
             giftIdeaRepository = giftIdeaRepository,
             coupleRepository = coupleRepository,
+            settingsRepository = settingsRepository,
             getContactsUseCase = getContactsUseCase,
             contactUiMapper = contactUiMapper,
             coupleSuggestionUiMapper = coupleSuggestionUiMapper,
-            getAvailableLabelsUseCase = getAvailableLabelsUseCase,
             getCoupleSuggestionUseCase = getCoupleSuggestionUseCase,
             linkAsCoupleUseCase = linkAsCoupleUseCase,
             unlinkCoupleUseCase = unlinkCoupleUseCase,
@@ -110,6 +124,7 @@ class HomeViewModelTest {
             timeRepository = timeRepository,
             permissionChecker = permissionChecker,
             clock = clock,
+            defaultDispatcher = defaultDispatcher,
         )
     }
 
@@ -194,6 +209,40 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun ignoredLabel_whenSelected_showsIgnoredContactsInList() = runTest {
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Visible",
+                birthday = today,
+                labels = listOf("Normal")
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Ignored Person",
+                birthday = today,
+                labels = listOf("Ignored")
+            )
+        )
+        val labelConfigs = listOf(
+            LabelConfig(name = "Ignored", isIgnored = true)
+        )
+        whenever(contactRepository.allContacts).thenReturn(MutableStateFlow(contacts))
+        whenever(contactRepository.labelConfigs).thenReturn(MutableStateFlow(labelConfigs))
+
+        viewModel = createViewModel()
+        viewModel.onIntent(HomeIntent.LabelSelected("Ignored"))
+
+        val state = viewModel.uiState.first {
+            it.selectedLabel == "Ignored" && it.contacts?.map { c -> c.fullName } == listOf("Ignored Person")
+        }
+
+        assertThat(state.contacts?.map { it.fullName }).containsExactly("Ignored Person")
+    }
+
+    @Test
     fun otherEventsFiltering_worksCorrectly() = runTest {
         val contacts = listOf(
             Contact(
@@ -218,10 +267,8 @@ class HomeViewModelTest {
 
         viewModel = createViewModel()
 
-        // Verify availableLabels contains anniversary and name_day labels
-        val initialLabelsState = viewModel.uiState.first { it.availableLabels.isNotEmpty() }
-        assertThat(initialLabelsState.availableLabels).contains(ContactLabels.LABEL_ANNIVERSARY)
-        assertThat(initialLabelsState.availableLabels).contains(ContactLabels.LABEL_NAME_DAY)
+        // Wait for initial contacts to be emitted
+        viewModel.uiState.first { it.contacts?.size == 2 }
 
         // Select Anniversary label
         viewModel.onIntent(HomeIntent.LabelSelected(ContactLabels.LABEL_ANNIVERSARY))
@@ -233,10 +280,21 @@ class HomeViewModelTest {
                     state.contacts.first().daysUntilNext == 5L
         }
         assertThat(anniversaryState.contacts?.first()?.daysUntilNext).isEqualTo(5)
+
+        // Select Name Day label
+        viewModel.onIntent(HomeIntent.LabelSelected(ContactLabels.LABEL_NAME_DAY))
+
+        val nameDayState = viewModel.uiState.first { state ->
+            state.selectedLabel == ContactLabels.LABEL_NAME_DAY &&
+                    state.contacts?.size == 1 &&
+                    state.contacts.first().fullName == "Name Day Person" &&
+                    state.contacts.first().daysUntilNext == 10L
+        }
+        assertThat(nameDayState.contacts?.first()?.daysUntilNext).isEqualTo(10)
     }
 
     @Test
-    fun whenLabelsDisabled_thenAvailableLabelsIsEmptyAndContactsHaveNoLabels() = runTest {
+    fun whenLabelsDisabled_thenIgnoredContactsRemainVisibleAndHaveNoLabels() = runTest {
         val labelConfigs = listOf(
             LabelConfig("Family", isHiddenFromFilter = false, isIgnored = true)
         )
@@ -258,10 +316,7 @@ class HomeViewModelTest {
         // Wait for UI State to propagate contacts
         val state = viewModel.uiState.first { it.contacts != null }
 
-        // 1. Available labels should be empty because label management is disabled
-        assertThat(state.availableLabels).isEmpty()
-
-        // 2. Mapped contacts should not contain the ignored label in UI, and should not be filtered out (even if marked ignored)
+        // Mapped contacts should not contain the ignored label in UI, and should not be filtered out (even if marked ignored)
         assertThat(state.contacts).hasSize(1)
         assertThat(state.contacts?.first()?.labels).isEmpty()
     }
@@ -463,6 +518,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("c1")
+        assertThat(edit.contactName).isEqualTo("Max Mustermann")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(1995, 8, 29))
         assertThat(edit.initialDate.hasYear).isTrue()
     }
@@ -492,6 +548,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("c2")
+        assertThat(edit.contactName).isEqualTo("Erika Mustermann")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(NO_YEAR_MARKER, 12, 25))
         assertThat(edit.initialDate.hasYear).isFalse()
     }
@@ -521,6 +578,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("123")
+        assertThat(edit.contactName).isEqualTo("John Doe")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(2000, 5, 10))
     }
 
@@ -598,6 +656,7 @@ class HomeViewModelTest {
         val edit = state.pendingBirthdayEdit
         assertThat(edit).isNotNull()
         assertThat(edit!!.contactId).isEqualTo("c_leap")
+        assertThat(edit.contactName).isEqualTo("Leap Day Baby")
         assertThat(edit.initialDate).isEqualTo(LocalDate.of(NO_YEAR_MARKER, 2, 29))
         assertThat(edit.initialDate.dayOfMonth).isEqualTo(29)
         assertThat(edit.initialDate.hasYear).isFalse()
@@ -690,5 +749,260 @@ class HomeViewModelTest {
         testScheduler.runCurrent()
 
         verify(contactRepository, times(1)).syncContacts()
+    }
+
+    @Test
+    fun showOtherEventsInHomeList_togglesOtherEventsInMainListChronologically() = runTest {
+        val showInHomeListFlow = MutableStateFlow(false)
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                birthday = today.plusDays(10),
+                anniversary = today.plusDays(2),
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Bob",
+                nameDay = today.plusDays(5),
+            ),
+        )
+        whenever(contactRepository.allContacts).thenReturn(MutableStateFlow(contacts))
+        whenever(contactRepository.otherEventsEnabled).thenReturn(MutableStateFlow(true))
+        whenever(contactRepository.showOtherEventsInHomeList).thenReturn(showInHomeListFlow)
+
+        viewModel = createViewModel()
+
+        // Toggle OFF -> only Alice's birthday appears in the unfiltered list
+        val stateOff = viewModel.uiState.first { it.contacts?.size == 1 }
+        assertThat(stateOff.contacts?.map { it.eventType }).containsExactly(EventType.BIRTHDAY)
+
+        // Toggle ON -> anniversary (+2d), name day (+5d), and birthday (+10d) are sorted chronologically
+        showInHomeListFlow.value = true
+        val stateOn = viewModel.uiState.first { it.contacts?.size == 3 }
+        assertThat(stateOn.contacts?.map { it.eventType })
+            .containsExactly(EventType.ANNIVERSARY, EventType.NAME_DAY, EventType.BIRTHDAY)
+            .inOrder()
+    }
+
+    @Test
+    fun showOtherEventsInHomeList_mergesAnniversariesAsCoupleAfterLinking() = runTest {
+        val aliceUnlinked = Contact(
+            contactId = "1",
+            lookupKey = "k1",
+            fullName = "Liv Heckmann",
+            birthday = today.plusDays(10),
+            anniversary = today.plusDays(3),
+            labels = listOf("Familie"),
+        )
+        val bobUnlinked = Contact(
+            contactId = "2",
+            lookupKey = "k2",
+            fullName = "Rolf Heckmann",
+            birthday = today.plusDays(20),
+            anniversary = today.plusDays(3),
+            labels = listOf("Familie"),
+        )
+        val contactsFlow = MutableStateFlow(listOf(aliceUnlinked, bobUnlinked))
+        whenever(contactRepository.allContacts).thenReturn(contactsFlow)
+        whenever(contactRepository.otherEventsEnabled).thenReturn(MutableStateFlow(true))
+        whenever(contactRepository.showOtherEventsInHomeList).thenReturn(MutableStateFlow(true))
+
+        viewModel = createViewModel()
+
+        // Before linking: 2 separate anniversary entries + 2 birthdays = 4 entries
+        val unlinkedState = viewModel.uiState.first { it.contacts?.size == 4 }
+        val unlinkedAnniversaries = unlinkedState.contacts!!.filter { it.eventType == EventType.ANNIVERSARY }
+        assertThat(unlinkedAnniversaries).hasSize(2)
+        assertThat(unlinkedAnniversaries.all { !it.isCouple }).isTrue()
+
+        // After linking in the Anniversary label: repository emits symmetrical spouseLookupKeys
+        contactsFlow.value = listOf(
+            aliceUnlinked.copy(spouseLookupKey = "k2"),
+            bobUnlinked.copy(spouseLookupKey = "k1"),
+        )
+
+        // Home list now shows 1 merged couple anniversary + 2 birthdays = 3 entries
+        val linkedState = viewModel.uiState.first { it.contacts?.size == 3 }
+        val linkedAnniversaries = linkedState.contacts!!.filter { it.eventType == EventType.ANNIVERSARY }
+        assertThat(linkedAnniversaries).hasSize(1)
+        assertThat(linkedAnniversaries.first().isCouple).isTrue()
+        assertThat(linkedAnniversaries.first().fullName).isEqualTo("Liv & Rolf Heckmann")
+        assertThat(linkedAnniversaries.first().secondLookupKey).isEqualTo("k2")
+    }
+
+    @Test
+    fun disablingLabelsEnabled_clearsActiveSelectedLabel() = runTest {
+        val labelsEnabledFlow = MutableStateFlow(true)
+        whenever(contactRepository.labelsEnabled).thenReturn(labelsEnabledFlow)
+
+        viewModel = createViewModel()
+        viewModel.onIntent(HomeIntent.LabelSelected("Familie"))
+
+        val selectedState = viewModel.uiState.first { it.selectedLabel == "Familie" }
+        assertThat(selectedState.selectedLabel).isEqualTo("Familie")
+
+        labelsEnabledFlow.value = false
+
+        val clearedState = viewModel.uiState.first { it.selectedLabel == null }
+        assertThat(clearedState.selectedLabel).isNull()
+    }
+
+    @Test
+    fun updateBirthday_whenRepositoryReturnsTrue_doesNotEmitErrorEvent() = runTest {
+        val birthday = LocalDate.of(1990, 5, 15)
+        whenever(contactRepository.updateContactBirthday("c1", birthday)).thenReturn(true)
+
+        viewModel = createViewModel()
+        val events = mutableListOf<HomeUiEvent>()
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.eventFlow.collect { events.add(it) }
+        }
+
+        viewModel.onIntent(HomeIntent.UpdateBirthday("c1", birthday))
+        advanceUntilIdle()
+
+        verify(contactRepository).updateContactBirthday("c1", birthday)
+        assertThat(events.filterIsInstance<HomeUiEvent.ShowBirthdaySaveError>()).isEmpty()
+        collectJob.cancel()
+    }
+
+    @Test
+    fun updateBirthday_whenRepositoryReturnsFalse_emitsShowBirthdaySaveErrorEvent() = runTest {
+        val birthday = LocalDate.of(1990, 5, 15)
+        whenever(contactRepository.updateContactBirthday("c1", birthday)).thenReturn(false)
+
+        viewModel = createViewModel()
+        val events = mutableListOf<HomeUiEvent>()
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.eventFlow.collect { events.add(it) }
+        }
+
+        viewModel.onIntent(HomeIntent.UpdateBirthday("c1", birthday))
+        advanceUntilIdle()
+
+        verify(contactRepository).updateContactBirthday("c1", birthday)
+        assertThat(events.filterIsInstance<HomeUiEvent.ShowBirthdaySaveError>()).hasSize(1)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun currentLocaleChange_reformatsContactDateAndMonthStrings() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val localeFlow = MutableStateFlow(Locale.GERMAN)
+        whenever(timeRepository.currentLocale).doReturn(localeFlow)
+
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Max Mustermann",
+                birthday = LocalDate.of(1990, 5, 20),
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Erika Muster",
+                birthday = LocalDate.of(NO_YEAR_MARKER, 12, 3),
+            ),
+        )
+        whenever(contactRepository.allContacts).doReturn(MutableStateFlow(contacts))
+
+        viewModel = createViewModel(
+            getContactsUseCase = GetContactsUseCase(testDispatcher),
+            defaultDispatcher = testDispatcher,
+        )
+
+        val collectedStates = mutableListOf<HomeUiState>()
+        val collectJob = launch(testDispatcher) {
+            viewModel.uiState.collect { collectedStates.add(it) }
+        }
+        advanceUntilIdle()
+
+        val germanContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(germanContacts).hasSize(2)
+        val maxDe = germanContacts.first { it.lookupKey == "k1" }
+        val erikaDe = germanContacts.first { it.lookupKey == "k2" }
+        assertThat(maxDe.monthName).isEqualTo("Mai")
+        assertThat(maxDe.dateText).contains("Mai")
+        assertThat(erikaDe.monthName).isEqualTo("Dezember")
+        assertThat(erikaDe.dateText).isEqualTo("3. Dezember")
+
+        // Dynamically switch app locale while HomeViewModel survives the configuration change
+        localeFlow.value = Locale.ENGLISH
+        advanceUntilIdle()
+
+        val englishContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(englishContacts).hasSize(2)
+        val maxEn = englishContacts.first { it.lookupKey == "k1" }
+        val erikaEn = englishContacts.first { it.lookupKey == "k2" }
+        assertThat(maxEn.monthName).isEqualTo("May")
+        assertThat(maxEn.dateText).contains("May")
+        assertThat(erikaEn.monthName).isEqualTo("December")
+        assertThat(erikaEn.dateText).isEqualTo("3 December")
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `uiState reactively updates non-birthday event colors when settings change`() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val settingsFlow = MutableStateFlow(
+            AppSettings(
+                otherEventsEnabled = true,
+                showOtherEventsInHomeList = true,
+                anniversaryCalendarColor = 0xFFD81B60.toInt(),
+                nameDayCalendarColor = 0xFF457B9D.toInt(),
+            )
+        )
+        whenever(settingsRepository.settings).doReturn(settingsFlow)
+        whenever(contactRepository.otherEventsEnabled).doReturn(MutableStateFlow(true))
+        whenever(contactRepository.showOtherEventsInHomeList).doReturn(MutableStateFlow(true))
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Max",
+                birthday = LocalDate.of(1990, 5, 25),
+                anniversary = LocalDate.of(2015, 5, 20),
+                nameDay = LocalDate.of(NO_YEAR_MARKER, 5, 22),
+            )
+        )
+        whenever(contactRepository.allContacts).doReturn(MutableStateFlow(contacts))
+
+        viewModel = createViewModel(
+            getContactsUseCase = GetContactsUseCase(testDispatcher),
+            defaultDispatcher = testDispatcher,
+        )
+
+        val collectedStates = mutableListOf<HomeUiState>()
+        val collectJob = launch(testDispatcher) {
+            viewModel.uiState.collect { collectedStates.add(it) }
+        }
+        advanceUntilIdle()
+
+        val initialContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(initialContacts.first { it.eventType == EventType.BIRTHDAY }.eventColor).isNull()
+        assertThat(initialContacts.first { it.eventType == EventType.ANNIVERSARY }.eventColor)
+            .isEqualTo(0xFFD81B60.toInt())
+        assertThat(initialContacts.first { it.eventType == EventType.NAME_DAY }.eventColor)
+            .isEqualTo(0xFF457B9D.toInt())
+
+        // Update anniversary and name day colors in settings
+        settingsFlow.value = settingsFlow.value.copy(
+            anniversaryCalendarColor = 0xFF4CAF50.toInt(),
+            nameDayCalendarColor = 0xFFFF9800.toInt(),
+        )
+        advanceUntilIdle()
+
+        val updatedContacts = collectedStates.last().contacts.orEmpty()
+        assertThat(updatedContacts.first { it.eventType == EventType.ANNIVERSARY }.eventColor)
+            .isEqualTo(0xFF4CAF50.toInt())
+        assertThat(updatedContacts.first { it.eventType == EventType.NAME_DAY }.eventColor)
+            .isEqualTo(0xFFFF9800.toInt())
+
+        collectJob.cancel()
     }
 }

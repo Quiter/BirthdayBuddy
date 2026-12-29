@@ -159,7 +159,9 @@ private fun AccentSwatchTile(
 
     val iconTint = when {
         option.isSystem -> Color.White
-        option.isCustom -> option.color.contrastingContent()
+        // Keep the unselected default pink placeholder icon white to match LightIconAccents/SYSTEM;
+        // once a custom color is active, pick the WCAG 2.1 contrasting foreground.
+        option.isCustom -> if (isSelected) option.color.contrastingContent() else Color.White
         option.id in LightIconAccents -> Color.White
         else -> Color.Black
     }

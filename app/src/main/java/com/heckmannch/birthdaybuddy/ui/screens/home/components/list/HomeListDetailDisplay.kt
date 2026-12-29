@@ -149,7 +149,6 @@ fun HomeListDetailDisplay(
                                 newlyAddedIdeaId = null, // Gift idea is added in the detail pane
                                 hasContactPermission = uiState.hasContactPermission,
                                 listState = homeState.listState,
-                                availableLabels = uiState.availableLabels,
                                 selectedLabel = uiState.selectedLabel,
                                 searchQuery = uiState.searchQuery,
                                 actions = actions,
@@ -243,11 +242,12 @@ fun HomeListDetailDisplay(
                     }
                     BirthdayDetailPane(
                         contact = resolvedContact,
-                        newlyAddedIdeaId = homeState.newlyAddedIdeaId ?: uiState.newlyAddedIdeaId,
+                        newlyAddedIdeaId = homeState.newlyAddedIdeaId,
                         actions = actions,
                         onClose = {
                             backStack.removeLastOrNull()
                         },
+                        onNewlyAddedIdeaFocused = homeState::clearNewlyAddedIdeaId,
                         contentPadding = detailPadding,
                         modifier = Modifier.fillMaxSize(),
                     )

@@ -36,6 +36,7 @@ class AppSettingsMapper @Inject constructor(
             calendarSyncEnabled = entity.calendarSyncEnabled,
             calendarId = entity.calendarId,
             otherEventsEnabled = entity.otherEventsEnabled,
+            showOtherEventsInHomeList = entity.showOtherEventsInHomeList,
             disabledOtherEventLabels = entity.disabledOtherEventLabels,
             ignoredCouplePairs = entity.ignoredCouplePairs,
             birthdayCalendarColor = entity.birthdayCalendarColor,
@@ -46,7 +47,8 @@ class AppSettingsMapper @Inject constructor(
             themeAmoled = entity.themeAmoled,
             themeAccent = themeAccentEnum,
             customAccentColor = customAccentColor,
-            labelsEnabled = entity.labelsEnabled
+            labelsEnabled = entity.labelsEnabled,
+            hideEmptyLabels = entity.hideEmptyLabels
         )
     }
 
@@ -66,6 +68,7 @@ class AppSettingsMapper @Inject constructor(
             calendarSyncEnabled = domain.calendarSyncEnabled,
             calendarId = domain.calendarId,
             otherEventsEnabled = domain.otherEventsEnabled,
+            showOtherEventsInHomeList = domain.showOtherEventsInHomeList,
             disabledOtherEventLabels = domain.disabledOtherEventLabels,
             ignoredCouplePairs = domain.ignoredCouplePairs,
             birthdayCalendarColor = domain.birthdayCalendarColor,
@@ -75,7 +78,8 @@ class AppSettingsMapper @Inject constructor(
             themeModeString = converters.fromThemeMode(domain.themeMode) ?: ThemeMode.SYSTEM.name,
             themeAmoled = domain.themeAmoled,
             themeAccent = themeAccent,
-            labelsEnabled = domain.labelsEnabled
+            labelsEnabled = domain.labelsEnabled,
+            hideEmptyLabels = domain.hideEmptyLabels
         )
     }
 }

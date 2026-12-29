@@ -3,13 +3,14 @@ package com.heckmannch.birthdaybuddy.ui.screens.home
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
+import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
-import com.heckmannch.birthdaybuddy.domain.usecase.GetAvailableLabelsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
@@ -34,6 +35,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.time.LocalDate
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelSearchTest {
@@ -55,9 +57,9 @@ class HomeViewModelSearchTest {
     private val contactRepository: ContactRepository = mock()
     private val giftIdeaRepository: GiftIdeaRepository = mock()
     private val coupleRepository: CoupleRepository = mock()
+    private val settingsRepository: SettingsRepository = mock()
     private val timeRepository: TimeRepository = mock()
     private val getContactsUseCase = GetContactsUseCase(mainDispatcherRule.testDispatcher)
-    private val getAvailableLabelsUseCase = GetAvailableLabelsUseCase(mainDispatcherRule.testDispatcher)
     private val getCoupleSuggestionUseCase = GetCoupleSuggestionUseCase(coupleRepository)
     private val linkAsCoupleUseCase = LinkAsCoupleUseCase(coupleRepository)
     private val unlinkCoupleUseCase = UnlinkCoupleUseCase(coupleRepository)
@@ -73,10 +75,10 @@ class HomeViewModelSearchTest {
         contactRepository = contactRepository,
         giftIdeaRepository = giftIdeaRepository,
         coupleRepository = coupleRepository,
+        settingsRepository = settingsRepository,
         getContactsUseCase = getContactsUseCase,
         contactUiMapper = ContactUiMapper(),
         coupleSuggestionUiMapper = CoupleSuggestionUiMapper(),
-        getAvailableLabelsUseCase = getAvailableLabelsUseCase,
         getCoupleSuggestionUseCase = getCoupleSuggestionUseCase,
         linkAsCoupleUseCase = linkAsCoupleUseCase,
         unlinkCoupleUseCase = unlinkCoupleUseCase,
@@ -92,13 +94,15 @@ class HomeViewModelSearchTest {
         whenever(contactRepository.allContacts).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.labelConfigs).doReturn(MutableStateFlow(emptyList()))
         whenever(contactRepository.otherEventsEnabled).doReturn(MutableStateFlow(false))
+        whenever(contactRepository.showOtherEventsInHomeList).doReturn(MutableStateFlow(false))
         whenever(contactRepository.disabledOtherEventLabels).doReturn(MutableStateFlow(emptySet()))
         whenever(contactRepository.labelsEnabled).doReturn(MutableStateFlow(true))
         whenever(contactRepository.contactChanges).doReturn(emptyFlow())
         whenever(coupleRepository.potentialCouples).doReturn(MutableStateFlow(emptyList()))
-        whenever(coupleRepository.ignoredCouples).doReturn(MutableStateFlow(emptyList()))
         whenever(coupleRepository.ignoredCouplePairs).doReturn(MutableStateFlow(emptyList()))
+        whenever(settingsRepository.settings).doReturn(MutableStateFlow(AppSettings()))
         whenever(timeRepository.currentDate).doReturn(MutableStateFlow(LocalDate.of(2024, 5, 15)))
+        whenever(timeRepository.currentLocale).doReturn(MutableStateFlow(Locale.getDefault()))
         whenever(permissionChecker.hasContactsPermission()).doReturn(true)
     }
 

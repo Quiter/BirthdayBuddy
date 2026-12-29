@@ -18,7 +18,16 @@ object NotificationActions {
 
     // WorkManager Work Names & Tags
     const val WORK_NAME_NOTIFICATION_UPDATE = "FlexibleNotificationUpdate"
+    const val WORK_NAME_SNOOZE_PREFIX = "snooze_"
     const val WORK_TAG_NOTIFICATION = "birthday_notification"
     const val WORK_TAG_SNOOZE = "notification_snooze"
+
+    /**
+     * Builds the unique WorkManager job name for a snoozed or re-shown pending notification.
+     *
+     * @param pendingId The unique database ID of the pending notification.
+     * @return The unique work name `"snooze_<pendingId>"`.
+     */
+    fun snoozeWorkName(pendingId: Int): String = "$WORK_NAME_SNOOZE_PREFIX$pendingId"
 }
 

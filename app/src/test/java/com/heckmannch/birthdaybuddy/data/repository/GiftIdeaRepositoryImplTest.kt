@@ -18,6 +18,7 @@ import com.heckmannch.birthdaybuddy.domain.repository.WidgetUpdater
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +39,10 @@ import org.mockito.kotlin.whenever
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * JVM Unit Tests for [GiftIdeaRepositoryImpl].
@@ -202,6 +206,42 @@ class GiftIdeaRepositoryImplTest {
         assertThat(caught).isNotNull()
         verify(contactUserDataDao).upsertUserData(prevUserData)
     }
+
+    @Test
+    fun addGiftIdea_rollsBackSettingsAndRethrows_whenCacheUpdateIsCancelled() =
+        runTest(createTransactionElement()) {
+            // Arrange
+            val prevUserData = ContactUserData(
+                lookupKey = "key1",
+                giftIdeasJson = "[]",
+                spouseLookupKey = "spouse_key"
+            )
+            val contactEntity = ContactEntity(
+                contactId = "c1",
+                lookupKey = "key1",
+                fullName = "John Doe",
+                giftIdeasJson = "[]",
+                spouseLookupKey = "spouse_key"
+            )
+            whenever(contactDao.getContactByLookupKey("key1")).thenReturn(contactEntity)
+                .thenThrow(CancellationException("Cancelled"))
+            whenever(contactUserDataDao.getUserDataForContact("key1")).thenReturn(prevUserData)
+
+            val newIdea = GiftIdea(id = "idea1", text = "Book")
+
+            // Act
+            var caught: Throwable? = null
+            try {
+                repository.addGiftIdea("key1", newIdea)
+            } catch (e: Throwable) {
+                caught = e
+            }
+
+            // Assert
+            assertThat(caught).isInstanceOf(CancellationException::class.java)
+            verify(contactUserDataDao).upsertUserData(prevUserData)
+            verify(widgetUpdater, never()).updateWidget()
+        }
 
     @Test
     fun toggleGiftIdea_updatesContactGiftIdeas_whenIdeaBelongsToContact() = runTest(createTransactionElement()) {
@@ -598,6 +638,222 @@ class GiftIdeaRepositoryImplTest {
     }
 
     @Test
+    fun importGiftIdeas_returnsMinusOne_whenOpenInputStreamReturnsNull() = runTest {
+        val uriString = "content://test_uri"
+        val mockUri: Uri = mock()
+        mockStatic(Uri::class.java).use { mockedStatic ->
+            mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+            whenever(contentResolver.openInputStream(mockUri)).thenReturn(null)
+
+            val result = repository.importGiftIdeas(uriString)
+
+            assertThat(result).isEqualTo(-1)
+            verify(giftIdeaBackupManager, never()).importGiftIdeas(any())
+            verify(contactRepository, never()).syncContacts()
+        }
+    }
+
+    @Test
+    fun importGiftIdeas_rejectsFileExceedingMaxSize_withoutReadingEntireStream() = runTest {
+        val uriString = "content://test_uri"
+        val mockUri: Uri = mock()
+        mockStatic(Uri::class.java).use { mockedStatic ->
+            mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+            val simulatedSizeBytes = 100L * 1024L * 1024L // 100 MB
+            val bytesConsumed = AtomicLong(0L)
+            val streamClosed = AtomicBoolean(false)
+            val hugeStream = object : InputStream() {
+                override fun read(): Int {
+                    if (bytesConsumed.get() >= simulatedSizeBytes) return -1
+                    bytesConsumed.incrementAndGet()
+                    return ' '.code
+                }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    val remaining = simulatedSizeBytes - bytesConsumed.get()
+                    if (remaining <= 0L) return -1
+                    val count = minOf(len.toLong(), remaining).toInt()
+                    b.fill(' '.code.toByte(), off, off + count)
+                    bytesConsumed.addAndGet(count.toLong())
+                    return count
+                }
+
+                override fun close() {
+                    streamClosed.set(true)
+                }
+            }
+            whenever(contentResolver.openInputStream(mockUri)).thenReturn(hugeStream)
+
+            var caught: Throwable? = null
+            try {
+                repository.importGiftIdeas(uriString)
+            } catch (e: Throwable) {
+                caught = e
+            }
+
+            assertThat(caught).isInstanceOf(IllegalArgumentException::class.java)
+            assertThat(caught?.message).contains("10 MB")
+            assertThat(streamClosed.get()).isTrue()
+            // Must abort right after exceeding MAX_BACKUP_SIZE_BYTES, never reading all 100 MB
+            assertThat(bytesConsumed.get()).isAtMost(
+                GiftIdeaRepositoryImpl.MAX_BACKUP_SIZE_BYTES.toLong() + 8 * 1024L
+            )
+            verify(giftIdeaBackupManager, never()).importGiftIdeas(any())
+            verify(contactRepository, never()).syncContacts()
+        }
+    }
+
+    @Test
+    fun importGiftIdeas_rejectsFileOneByteOverMaxSizeLimit() = runTest {
+        val uriString = "content://test_uri"
+        val mockUri: Uri = mock()
+        mockStatic(Uri::class.java).use { mockedStatic ->
+            mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+            val overLimitBytes = ByteArray(GiftIdeaRepositoryImpl.MAX_BACKUP_SIZE_BYTES + 1) { ' '.code.toByte() }
+            whenever(contentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(overLimitBytes))
+
+            var caught: Throwable? = null
+            try {
+                repository.importGiftIdeas(uriString)
+            } catch (e: Throwable) {
+                caught = e
+            }
+
+            assertThat(caught).isInstanceOf(IllegalArgumentException::class.java)
+            verify(giftIdeaBackupManager, never()).importGiftIdeas(any())
+            verify(contactRepository, never()).syncContacts()
+        }
+    }
+
+    @Test
+    fun importGiftIdeas_acceptsFileAtExactMaxSizeLimit() = runTest {
+        val uriString = "content://test_uri"
+        val mockUri: Uri = mock()
+        mockStatic(Uri::class.java).use { mockedStatic ->
+            mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+            val exactLimitBytes = ByteArray(GiftIdeaRepositoryImpl.MAX_BACKUP_SIZE_BYTES) { ' '.code.toByte() }
+            exactLimitBytes[0] = '['.code.toByte()
+            exactLimitBytes[exactLimitBytes.lastIndex] = ']'.code.toByte()
+            whenever(contentResolver.openInputStream(mockUri)).thenReturn(ByteArrayInputStream(exactLimitBytes))
+            whenever(giftIdeaBackupManager.importGiftIdeas(any())).thenReturn(0)
+
+            val result = repository.importGiftIdeas(uriString)
+
+            assertThat(result).isEqualTo(0)
+            verify(giftIdeaBackupManager).importGiftIdeas(check { payload ->
+                assertThat(payload.length).isEqualTo(GiftIdeaRepositoryImpl.MAX_BACKUP_SIZE_BYTES)
+            })
+        }
+    }
+
+    @Test
+    fun addGiftIdea_succeedsAndLogsError_whenWidgetUpdateThrows() = runTest(createTransactionElement()) {
+        val contactEntity = ContactEntity(
+            contactId = "c1",
+            lookupKey = "key1",
+            fullName = "John Doe",
+            giftIdeasJson = "[]"
+        )
+        whenever(contactDao.getContactByLookupKey("key1")).thenReturn(contactEntity)
+        whenever(contactUserDataDao.getUserDataForContact("key1")).thenReturn(null)
+        whenever(widgetUpdater.updateWidget()).thenThrow(RuntimeException("Widget error"))
+
+        repository.addGiftIdea("key1", GiftIdea(id = "idea1", text = "Book"))
+
+        verify(contactUserDataDao).upsertUserData(any())
+        verify(contactDao).upsertContact(any())
+        verify(widgetUpdater).updateWidget()
+        io.mockk.verify(exactly = 1) { Log.e(any(), any(), any<RuntimeException>()) }
+    }
+
+    @Test
+    fun addGiftIdea_rethrowsCancellationException_fromWidgetUpdate() = runTest(createTransactionElement()) {
+        val contactEntity = ContactEntity(
+            contactId = "c1",
+            lookupKey = "key1",
+            fullName = "John Doe",
+            giftIdeasJson = "[]"
+        )
+        whenever(contactDao.getContactByLookupKey("key1")).thenReturn(contactEntity)
+        whenever(contactUserDataDao.getUserDataForContact("key1")).thenReturn(null)
+        whenever(widgetUpdater.updateWidget()).thenThrow(CancellationException("Widget cancelled"))
+
+        var caught: Throwable? = null
+        try {
+            repository.addGiftIdea("key1", GiftIdea(id = "idea1", text = "Book"))
+        } catch (e: Throwable) {
+            caught = e
+        }
+
+        assertThat(caught).isInstanceOf(CancellationException::class.java)
+    }
+
+    @Test
+    fun importGiftIdeas_stillSyncsCacheAndReturnsCount_whenContactSyncOrWidgetUpdateFails() = runTest {
+        val uriString = "content://test_uri"
+        val mockUri: Uri = mock()
+        mockStatic(Uri::class.java).use { mockedStatic ->
+            mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+            val json = "[{\"lookupKey\":\"key1\"}]"
+            val inputStream = ByteArrayInputStream(json.toByteArray(Charsets.UTF_8))
+            whenever(contentResolver.openInputStream(mockUri)).thenReturn(inputStream)
+            whenever(giftIdeaBackupManager.importGiftIdeas(json)).thenReturn(1)
+            whenever(contactRepository.syncContacts()).thenThrow(RuntimeException("Sync failed"))
+            whenever(widgetUpdater.updateWidget()).thenThrow(RuntimeException("Widget failed"))
+
+            val importedJson = converters.fromGiftIdeaList(listOf(GiftIdea(id = "i1", text = "Blumen")))
+            val contact1 = ContactEntity(
+                localId = 1L,
+                contactId = "c1",
+                lookupKey = "key1",
+                fullName = "Anna",
+                giftIdeasJson = "[]"
+            )
+            whenever(contactDao.getAllContactsImmediate()).thenReturn(listOf(contact1))
+            whenever(contactUserDataDao.getAllUserDataImmediate()).thenReturn(
+                listOf(ContactUserData(lookupKey = "key1", giftIdeasJson = importedJson))
+            )
+
+            val result = repository.importGiftIdeas(uriString)
+
+            assertThat(result).isEqualTo(1)
+            verify(contactRepository).syncContacts()
+            verify(contactDao).upsertContacts(any())
+            verify(widgetUpdater).updateWidget()
+            io.mockk.verify(exactly = 2) { Log.e(any(), any(), any<RuntimeException>()) }
+        }
+    }
+
+    @Test
+    fun importGiftIdeas_rethrowsCancellationException_fromContactSync() = runTest {
+        val uriString = "content://test_uri"
+        val mockUri: Uri = mock()
+        mockStatic(Uri::class.java).use { mockedStatic ->
+            mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+            val json = "[{\"lookupKey\":\"key1\"}]"
+            val inputStream = ByteArrayInputStream(json.toByteArray(Charsets.UTF_8))
+            whenever(contentResolver.openInputStream(mockUri)).thenReturn(inputStream)
+            whenever(giftIdeaBackupManager.importGiftIdeas(json)).thenReturn(1)
+            whenever(contactRepository.syncContacts()).thenThrow(CancellationException("Sync cancelled"))
+
+            var caught: Throwable? = null
+            try {
+                repository.importGiftIdeas(uriString)
+            } catch (e: Throwable) {
+                caught = e
+            }
+
+            assertThat(caught).isInstanceOf(CancellationException::class.java)
+            verify(contactDao, never()).upsertContacts(any())
+        }
+    }
+
+    @Test
     fun concurrentMutations_areSerializedByMutex_withoutLostUpdates() = runTest(createTransactionElement()) {
         // Arrange: in-memory backing state for ContactDao and ContactUserDataDao
         var storedContact = ContactEntity(
@@ -655,7 +911,7 @@ class GiftIdeaRepositoryImplTest {
     }
 
     @Test
-    fun concurrentAddAndRemove_areSerializedByMutex_withoutLostUpdates() = runTest(createTransactionElement()) {
+    fun concurrentAddAndDelete_areSerializedByMutex_withoutLostUpdates() = runTest(createTransactionElement()) {
         // Arrange
         val idea1 = GiftIdea(id = "idea1", text = "Book")
         val idea2 = GiftIdea(id = "idea2", text = "Mug")
@@ -691,13 +947,13 @@ class GiftIdeaRepositoryImplTest {
         }
 
         // Act
-        val removeJob = launch { repository.removeGiftIdea("key1", "idea1") }
+        val deleteJob = launch { repository.deleteGiftIdea("key1", "idea1") }
         firstWriteEntered.await()
 
         val addJob = launch { repository.addGiftIdea("key1", idea3) }
         allowFirstWriteToFinish.complete(Unit)
 
-        removeJob.join()
+        deleteJob.join()
         addJob.join()
 
         // Assert: idea1 removed AND idea3 preserved
@@ -705,4 +961,139 @@ class GiftIdeaRepositoryImplTest {
         assertThat(finalIdeas.map { it.id }).containsExactly("idea2", "idea3")
         assertThat(converters.toGiftIdeaList(storedUserData!!.giftIdeasJson)).isEqualTo(finalIdeas)
     }
+
+    private fun createRepositoryWithRealBackupManager(): GiftIdeaRepositoryImpl {
+        every { Log.w(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
+        val realBackupManager = GiftIdeaBackupManager(
+            contactDao = contactDao,
+            contactUserDataDao = contactUserDataDao,
+            settingsDatabase = settingsDatabase,
+            giftIdeaConverters = converters,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
+        )
+        return GiftIdeaRepositoryImpl(
+            contentResolver = contentResolver,
+            contactDao = contactDao,
+            contactUserDataDao = contactUserDataDao,
+            giftIdeaBackupManager = realBackupManager,
+            contactRepository = contactRepository,
+            appDatabase = appDatabase,
+            settingsDatabase = settingsDatabase,
+            widgetUpdater = widgetUpdater,
+            giftIdeaConverters = converters,
+            ioDispatcher = mainDispatcherRule.testDispatcher,
+        )
+    }
+
+    @Test
+    fun importGiftIdeas_persistsUserDataByLookupKey_whenContactsTableIsEmpty() =
+        runTest(createTransactionElement()) {
+            val uriString = "content://test_uri"
+            val mockUri: Uri = mock()
+            val repoWithRealBackup = createRepositoryWithRealBackupManager()
+
+            mockStatic(Uri::class.java).use { mockedStatic ->
+                mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+                val json = """
+                    [
+                        {"lookupKey": "key1", "fullName": "Anna", "giftIdeas": [{"text": "Book"}, {"text": "Tea"}]},
+                        {"lookupKey": "key2", "fullName": "Ben", "giftIdeas": [{"text": "Mug"}]},
+                        {"lookupKey": "", "fullName": "No Key", "giftIdeas": [{"text": "Ignored"}]}
+                    ]
+                """.trimIndent()
+                whenever(contentResolver.openInputStream(mockUri))
+                    .thenReturn(ByteArrayInputStream(json.toByteArray(Charsets.UTF_8)))
+                whenever(contactDao.getAllContactsImmediate()).thenReturn(emptyList())
+                whenever(contactRepository.syncContacts()).thenReturn(Unit)
+
+                val result = repoWithRealBackup.importGiftIdeas(uriString)
+
+                assertThat(result).isEqualTo(3)
+                verify(contactUserDataDao).upsertUserDataList(check { persisted ->
+                    assertThat(persisted.map { it.lookupKey }).containsExactly("key1", "key2").inOrder()
+                    assertThat(converters.toGiftIdeaList(persisted[0].giftIdeasJson).map { it.text })
+                        .containsExactly("Book", "Tea").inOrder()
+                    assertThat(converters.toGiftIdeaList(persisted[1].giftIdeasJson).map { it.text })
+                        .containsExactly("Mug")
+                })
+                verify(contactRepository).syncContacts()
+                verify(contactDao, never()).upsertContacts(any())
+            }
+        }
+
+    @Test
+    fun importGiftIdeas_skipsAmbiguousFullNameFallback_withoutOverwritingDuplicateNamedContacts() =
+        runTest(createTransactionElement()) {
+            val uriString = "content://test_uri"
+            val mockUri: Uri = mock()
+            val repoWithRealBackup = createRepositoryWithRealBackupManager()
+
+            mockStatic(Uri::class.java).use { mockedStatic ->
+                mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+                val json = """
+                    [
+                        {"lookupKey": "stale_key", "fullName": "Max Mustermann", "giftIdeas": [{"text": "Watch"}, {"text": "Book"}]}
+                    ]
+                """.trimIndent()
+                val duplicateContacts = listOf(
+                    ContactEntity(localId = 1L, contactId = "c1", lookupKey = "key1", fullName = "Max Mustermann"),
+                    ContactEntity(localId = 2L, contactId = "c2", lookupKey = "key2", fullName = "Max Mustermann"),
+                )
+                whenever(contentResolver.openInputStream(mockUri))
+                    .thenReturn(ByteArrayInputStream(json.toByteArray(Charsets.UTF_8)))
+                whenever(contactDao.getAllContactsImmediate()).thenReturn(duplicateContacts)
+
+                val result = repoWithRealBackup.importGiftIdeas(uriString)
+
+                assertThat(result).isEqualTo(0)
+                verify(contactUserDataDao, never()).upsertUserDataList(any())
+                verify(contactRepository, never()).syncContacts()
+                verify(contactDao, never()).upsertContacts(any())
+            }
+        }
+
+    @Test
+    fun importGiftIdeas_returnsTotalImportedGiftIdeasCount_andUpdatesCachedContacts() =
+        runTest(createTransactionElement()) {
+            val uriString = "content://test_uri"
+            val mockUri: Uri = mock()
+            val repoWithRealBackup = createRepositoryWithRealBackupManager()
+
+            mockStatic(Uri::class.java).use { mockedStatic ->
+                mockedStatic.`when`<Uri> { Uri.parse(uriString) }.thenReturn(mockUri)
+
+                val json = """
+                    [
+                        {"lookupKey": "key1", "fullName": "Anna", "giftIdeas": [{"text": "Book"}, {"text": "Flowers"}]},
+                        {"lookupKey": "key2", "fullName": "Ben", "giftIdeas": [{"text": "Mug"}, {"text": "Shirt"}, {"text": "Pen"}]}
+                    ]
+                """.trimIndent()
+                val cachedContacts = listOf(
+                    ContactEntity(localId = 1L, contactId = "c1", lookupKey = "key1", fullName = "Anna", giftIdeasJson = "[]"),
+                    ContactEntity(localId = 2L, contactId = "c2", lookupKey = "key2", fullName = "Ben", giftIdeasJson = "[]"),
+                )
+                var storedUserData: List<ContactUserData> = emptyList()
+                whenever(contentResolver.openInputStream(mockUri))
+                    .thenReturn(ByteArrayInputStream(json.toByteArray(Charsets.UTF_8)))
+                whenever(contactDao.getAllContactsImmediate()).thenReturn(cachedContacts)
+                whenever(contactUserDataDao.getAllUserDataImmediate()).doSuspendableAnswer { storedUserData }
+                whenever(contactUserDataDao.upsertUserDataList(any())).doSuspendableAnswer { invocation ->
+                    storedUserData = invocation.getArgument(0)
+                }
+                whenever(contactRepository.syncContacts()).thenReturn(Unit)
+
+                val result = repoWithRealBackup.importGiftIdeas(uriString)
+
+                assertThat(result).isEqualTo(5)
+                verify(contactDao).upsertContacts(check { updated ->
+                    assertThat(updated).hasSize(2)
+                    assertThat(converters.toGiftIdeaList(updated[0].giftIdeasJson)).hasSize(2)
+                    assertThat(converters.toGiftIdeaList(updated[1].giftIdeasJson)).hasSize(3)
+                })
+                verify(widgetUpdater).updateWidget()
+            }
+        }
 }

@@ -33,6 +33,12 @@ object IntentExtras {
     const val APPFN_BIRTHDAY_DAY = "APPFN_BIRTHDAY_DAY"
 
     /**
+     * Single-use, cryptographically random launch token issued by `BirthdayAppFunctionService`
+     * to authenticate `APPFN_*` deep-link intents handled by [IntentParser].
+     */
+    const val APPFN_LAUNCH_TOKEN = "APPFN_LAUNCH_TOKEN"
+
+    /**
      * Liest ein Extra sicher aus einem [Intent] aus, fängt Exceptions ab und gibt bei Fehlern oder Fehlen den [defaultValue] zurück.
      */
     private inline fun <reified T> safeGet(

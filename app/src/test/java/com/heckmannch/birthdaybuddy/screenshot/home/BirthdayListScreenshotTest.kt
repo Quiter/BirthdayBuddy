@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
  * - Contact list with sample data (Light + Dark)
  * - Empty state (permission granted + permission denied)
  * - Loading/shimmer state (contacts = null)
- * - Filter label bar visible
+ * - Selected label filter applied
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -138,7 +138,6 @@ class BirthdayListScreenshotTest : BaseScreenshotTest() {
                 hasContactPermission = true,
                 listState = rememberLazyListState(),
                 actions = noOpActions(),
-                availableLabels = listOf("Familie", "Freunde", "Arbeit"),
                 selectedLabel = "Familie",
             )
         }

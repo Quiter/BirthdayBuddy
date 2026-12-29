@@ -12,12 +12,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -31,17 +31,18 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.heckmannch.birthdaybuddy.ui.theme.AlphaHeaderBand
+import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusLarge
+import com.heckmannch.birthdaybuddy.ui.theme.HeaderBandFadeScrollPx
+import com.heckmannch.birthdaybuddy.ui.theme.SpacingMedium
+import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 
 /**
  * Room a [PinnedHeaderPage]'s content leaves for what stands around it: [top] for the header,
  * [bottom] for the bottom bar, and [horizontal] each side.
  */
 @Immutable
-data class PageInsets(val top: Dp, val bottom: Dp, val horizontal: Dp) {
-    fun scrollbarPadding(bottom: Dp = this.bottom): PaddingValues =
-        PaddingValues(top = top + 12.dp, bottom = bottom + 12.dp)
-}
+data class PageInsets(val top: Dp, val bottom: Dp, val horizontal: Dp)
 
 /**
  * How far [this] runs on past its start.
@@ -64,7 +65,7 @@ fun PinnedHeaderPage(
     onHeaderHeightChange: (Dp) -> Unit = {},
     content: @Composable BoxScope.(insets: PageInsets) -> Unit
 ) {
-    val gutter = 16.dp
+    val gutter = SpacingNormal
     FloatingBarsLayout(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
@@ -73,8 +74,8 @@ fun PinnedHeaderPage(
         topBar = {
             Box(modifier = Modifier.fillMaxWidth()) {
                 HeaderBand(
-                    glass = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+                    glass = MaterialTheme.colorScheme.surface.copy(alpha = AlphaHeaderBand),
+                    shape = RoundedCornerShape(bottomStart = CornerRadiusLarge, bottomEnd = CornerRadiusLarge),
                     scrolledPast = { scrollState.hiddenAtStart() }
                 )
                 Column(
@@ -82,7 +83,7 @@ fun PinnedHeaderPage(
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
                         .fillMaxWidth()
-                        .padding(start = gutter, top = 16.dp, end = gutter, bottom = 12.dp),
+                        .padding(start = gutter, top = SpacingNormal, end = gutter, bottom = SpacingMedium),
                     content = header
                 )
             }
@@ -90,7 +91,7 @@ fun PinnedHeaderPage(
     ) { headerHeight, bottomBarHeight ->
         SideEffect { onHeaderHeightChange(headerHeight) }
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val horizontal = 16.dp
+            val horizontal = SpacingNormal
             val insets = remember(headerHeight, bottomBarHeight, horizontal) {
                 PageInsets(top = headerHeight, bottom = bottomBarHeight, horizontal = horizontal)
             }
@@ -108,7 +109,7 @@ fun BoxScope.HeaderBand(
     Box(
         modifier = Modifier
             .matchParentSize()
-            .graphicsLayer { alpha = (scrolledPast() / 12f).coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = (scrolledPast() / HeaderBandFadeScrollPx).coerceIn(0f, 1f) }
             .background(glass, shape)
     )
 }

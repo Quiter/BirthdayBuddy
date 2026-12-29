@@ -4,6 +4,7 @@ import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.NotificationRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
@@ -23,12 +24,15 @@ import javax.inject.Inject
  *
  * It considers any rules whose scheduled time has arrived today and filters out already
  * scheduled notifications via the database to prevent duplicates even when execution is delayed.
+ * Defensively checks [PermissionChecker.hasContactsPermission] before accessing cached contacts
+ * so revoked permissions can never trigger notifications.
  */
 @Reusable
 class GetPendingNotificationsUseCase @Inject constructor(
     private val contactRepository: ContactRepository,
     private val notificationRepository: NotificationRepository,
     private val settingsRepository: SettingsRepository,
+    private val permissionChecker: PermissionChecker,
 ) {
     /**
      * Represents a single notification event that should be scheduled/shown.
@@ -52,21 +56,23 @@ class GetPendingNotificationsUseCase @Inject constructor(
     }
 
     suspend operator fun invoke(now: LocalDateTime): List<PendingNotificationEvent> {
+        if (!permissionChecker.hasContactsPermission()) return emptyList()
+
         val settings = settingsRepository.settings.first()
         if (!settings.notificationsEnabled) return emptyList()
 
         val rules = notificationRepository.getAllRulesImmediate()
         if (rules.isEmpty()) return emptyList()
 
-        val currentLocalTime = now.toLocalTime().withSecond(0).withNano(0)
         val today = now.toLocalDate()
+        val effectiveNow = now.plusSeconds(EARLY_TRIGGER_TOLERANCE_SECONDS)
 
-        // Find rules that are due today up to the current time.
-        // Tolerates arbitrary WorkManager / Doze mode wake-up delays without skipping
-        // notifications, relying on scheduledKeys below for deduplication.
+        // Find rules that are due today up to the current time (including a small early-trigger
+        // tolerance for AlarmManager RTC drift). Also tolerates arbitrary WorkManager / Doze mode
+        // wake-up delays without skipping notifications, relying on scheduledKeys below for deduplication.
         val currentRules = rules.filter { rule ->
-            val ruleTime = LocalTime.of(rule.hour, rule.minute)
-            ruleTime <= currentLocalTime
+            val ruleDateTime = LocalDateTime.of(today, LocalTime.of(rule.hour, rule.minute))
+            !ruleDateTime.isAfter(effectiveNow)
         }
 
         if (currentRules.isEmpty()) return emptyList()
@@ -136,8 +142,13 @@ class GetPendingNotificationsUseCase @Inject constructor(
                         if (processedAnniversaries.contains(contact.lookupKey)) continue
 
                         val spouseKey = contact.spouseLookupKey
-                        val spouse =
-                            if (spouseKey != null) anniversaries.find { it.lookupKey == spouseKey } else null
+                        val spouse = if (spouseKey != null) {
+                            anniversaries.find {
+                                it.lookupKey == spouseKey && it.spouseLookupKey == contact.lookupKey
+                            }
+                        } else {
+                            null
+                        }
 
                         if (spouse != null) {
                             val dbKeys = listOf(
@@ -235,5 +246,13 @@ class GetPendingNotificationsUseCase @Inject constructor(
         }
 
         return pendingEvents
+    }
+
+    companion object {
+        /**
+         * Tolerance window in seconds to absorb slight early wake-ups from [android.app.AlarmManager]
+         * (e.g. firing at 08:59:59 for a 09:00 rule) without skipping the day's notifications.
+         */
+        internal const val EARLY_TRIGGER_TOLERANCE_SECONDS = 15L
     }
 }

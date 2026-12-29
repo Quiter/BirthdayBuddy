@@ -1,11 +1,10 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">BirthdayBuddy</string>
     <string name="bullet_point">"• "</string>
 
     <!-- HomeScreen & General -->
     <string name="home_placeholder_search">Kontakt suchen</string>
     <string name="home_filter_no_birthday">Ohne Datum</string>
-    <string name="home_scroll_to_top">Nach oben scrollen</string>
     <string name="home_add_contact">Kontakt hinzufügen</string>
     <string name="home_edit_contact">Kontakt bearbeiten</string>
     <string name="cd_toggle_sidebar">Seitenleiste umschalten</string>
@@ -56,6 +55,8 @@
     <string name="gift_dialog_save">Speichern</string>
     <string name="gift_dialog_cancel">Abbrechen</string>
     <string name="birthday_picker_include_year">Inklusive Jahr</string>
+    <string name="birthday_save_error">Geburtstag konnte nicht gespeichert werden. Bitte prüfe die Kontaktberechtigungen oder ob der Kontakt schreibgeschützt ist.</string>
+    <string name="birthday_write_permission_denied">Zum Speichern von Geburtstagen wird die Berechtigung zum Bearbeiten von Kontakten benötigt.</string>
 
     <!-- Notification Settings -->
     <string name="notifications_title">Benachrichtigungen</string>
@@ -70,6 +71,9 @@
     <string name="notifications_empty">Keine Erinnerungen geplant</string>
     <string name="notifications_permission_missing_desc">Um Benachrichtigungen zu erhalten, benötigt BirthdayBuddy die Berechtigung, dir Mitteilungen senden zu dürfen.</string>
     <string name="notifications_permission_btn">Berechtigung erteilen</string>
+    <string name="notifications_exact_alarm_title">Exakte Alarme nicht aktiviert</string>
+    <string name="notifications_exact_alarm_desc">Ohne Berechtigung für exakte Alarme kann Android Geburtstags-Erinnerungen im Energiesparmodus verzögern. Erlaube exakte Alarme für pünktliche Benachrichtigungen.</string>
+    <string name="notifications_exact_alarm_btn">Exakte Alarme erlauben</string>
     <string name="notifications_planned_header">Geplante Erinnerungen</string>
     <string name="notifications_delete">Löschen</string>
 
@@ -91,6 +95,7 @@
     <string name="dialog_save">Speichern</string>
     <string name="dialog_time_title">Uhrzeit wählen</string>
     <string name="dialog_rule_duplicate_error">Eine Erinnerung für diese Vorlaufzeit existiert bereits</string>
+    <string name="dialog_rule_range_error" tools:ignore="PluralsCandidate">Vorlaufzeit muss zwischen %1$d und %2$d Tagen liegen</string>
 
     <plurals name="dialog_rule_unit_days">
         <item quantity="one">Tag vorher</item>
@@ -108,6 +113,10 @@
     <string name="notif_action_done">Erledigt</string>
     <string name="notif_action_settings">Einstellungen</string>
     <string name="notif_hint_persistent">Hinweis: Diese Benachrichtigung bleibt aktiv, bis sie als erledigt markiert wird. Du kannst dies in den Einstellungen deaktivieren.</string>
+    <plurals name="notif_group_summary_title">
+        <item quantity="one">%d Erinnerung</item>
+        <item quantity="other">%d Erinnerungen</item>
+    </plurals>
 
     <string name="notif_title_today_named">%1$s hat heute Geburtstag!</string>
     <plurals name="notif_title_today_age">
@@ -212,7 +221,6 @@
     <string name="settings_sync_title">Kontakte synchronisieren</string>
     <string name="settings_sync_desc">Geburtstage aus deinen System-Kontakten laden</string>
     <string name="settings_about_title">Über die App</string>
-    <string name="settings_about_desc">Informationen zu BirthdayBuddy</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_made_with">Made with ❤️ in Dortmund</string>
     <string name="settings_select_item_hint">Wähle eine Einstellung aus dem Menü</string>
@@ -220,6 +228,8 @@
     <!-- Label Settings Screen -->
     <string name="labels_enable">Label-Management aktivieren</string>
     <string name="labels_enable_desc">Kontakte nach Labels/Gruppen filtern und bestimmte Labels ausblenden</string>
+    <string name="labels_hide_empty">Leere Labels ausblenden</string>
+    <string name="labels_hide_empty_desc">Labels mit 0 Kontakten auf dem Labels-Screen ausblenden</string>
     <string name="labels_system_tag">SYSTEM</string>
     <string name="labels_action_hide">Verbergen</string>
     <string name="labels_action_ignore">Ignorieren</string>
@@ -282,9 +292,7 @@
     <string name="calendar_colors_section_title">Kalenderfarben</string>
     <string name="calendar_color_picker_title">Kalenderfarbe wählen</string>
     <string name="calendar_color_birthdays">Farbe für Geburtstagskalender</string>
-    <string name="calendar_color_anniversaries">Farbe für Hochzeitstagskalender</string>
-    <string name="calendar_color_namedays">Farbe für Namenstagskalender</string>
-    <string name="calendar_color_custom_event">Farbe für %1$s</string>
+    <string name="calendar_colors_other_events_hint">Farben für weitere Ereignisse (z. B. Hochzeitstage und Namenstage) werden unter „Weitere Ereignisse“ festgelegt.</string>
 
     <!-- Calendar Event Strings -->
     <string name="calendar_event_title">%1$s hat Geburtstag</string>
@@ -312,25 +320,47 @@
     <!-- Weitere Ereignisse -->
     <string name="other_events_enable">Weitere Ereignisse aktivieren</string>
     <string name="other_events_desc">Zeige Hochzeitstage, Namenstage und weitere Datumsfelder aus deinen System-Kontakten an.</string>
+    <string name="other_events_show_in_home_list">In Hauptliste einsortieren</string>
+    <string name="other_events_show_in_home_list_desc">Sortiert aktivierte Ereignisse chronologisch zwischen die Geburtstage auf dem Startbildschirm ein. Ausgeschaltet bleiben sie über die Labels einsehbar.</string>
     <string name="settings_other_events_title">Weitere Ereignisse</string>
     <string name="settings_other_events_desc">Hochzeitstage, Namenstage und eigene Datumsfelder verwalten</string>
     <string name="other_events_section_detected">Gefundene Ereignisse</string>
+    <string name="other_events_color_picker_title">Ereignisfarbe wählen</string>
+    <string name="other_events_change_color_desc">Farbe für %1$s wählen</string>
+    <string name="other_events_colors_footer">Die gewählte Farbe wird sowohl für die Karten in der App als auch bei aktiver Kalendersynchronisation verwendet.</string>
     <string name="other_events_empty_title">Keine weiteren Ereignisse gefunden</string>
     <string name="other_events_empty_desc">In deinen System-Kontakten wurden bisher keine zusätzlichen Datumsfelder (wie Hochzeitstag, Namenstag oder eigene Ereignisse) gefunden.</string>
     <string name="home_filter_anniversary">Hochzeitstag</string>
     <string name="home_filter_name_day">Namenstag</string>
     <string name="home_filter_other_event">Sonstiges</string>
+    <plurals name="item_event_years">
+        <item quantity="one">%d Jahr</item>
+        <item quantity="other">%d Jahre</item>
+    </plurals>
 
     <!-- Benachrichtigungen Hochzeitstage -->
-    <string name="notif_title_today_anniversary_age">Heute ist der %2$d. Hochzeitstag von %1$s!</string>
+    <plurals name="notif_title_today_anniversary_age">
+        <item quantity="one">Heute ist der %2$d. Hochzeitstag von %1$s!</item>
+        <item quantity="other">Heute ist der %2$d. Hochzeitstag von %1$s!</item>
+    </plurals>
     <string name="notif_title_today_anniversary">%1$s hat heute Hochzeitstag!</string>
     <string name="notif_title_today_anniversary_couple">%1$s haben heute Hochzeitstag!</string>
-    <string name="notif_title_tomorrow_anniversary_age">Morgen ist der %2$d. Hochzeitstag von %1$s!</string>
+    <plurals name="notif_title_tomorrow_anniversary_age">
+        <item quantity="one">Morgen ist der %2$d. Hochzeitstag von %1$s!</item>
+        <item quantity="other">Morgen ist der %2$d. Hochzeitstag von %1$s!</item>
+    </plurals>
     <string name="notif_title_tomorrow_anniversary">%1$s hat morgen Hochzeitstag!</string>
     <string name="notif_title_tomorrow_anniversary_couple">%1$s haben morgen Hochzeitstag!</string>
-    <string name="notif_title_week_anniversary_age">In einer Woche ist der %2$d. Hochzeitstag von %1$s!</string>
+    <plurals name="notif_title_week_anniversary_age">
+        <item quantity="one">In einer Woche ist der %2$d. Hochzeitstag von %1$s!</item>
+        <item quantity="other">In einer Woche ist der %2$d. Hochzeitstag von %1$s!</item>
+    </plurals>
     <string name="notif_title_week_anniversary">In einer Woche hat %1$s Hochzeitstag!</string>
     <string name="notif_title_week_anniversary_couple">In einer Woche haben %1$s Hochzeitstag!</string>
+    <plurals name="notif_title_days_anniversary_first_age">
+        <item quantity="one">In einem Tag ist der %3$d. Hochzeitstag von %2$s!</item>
+        <item quantity="other">In %1$d Tagen ist der %3$d. Hochzeitstag von %2$s!</item>
+    </plurals>
     <plurals name="notif_title_days_anniversary_age">
         <item quantity="one">In einem Tag ist der %3$d. Hochzeitstag von %2$s!</item>
         <item quantity="other">In %1$d Tagen ist der %3$d. Hochzeitstag von %2$s!</item>
@@ -452,6 +482,7 @@
     <string name="detail_close_desc">Details schließen</string>
     <string name="detail_birthday_label">Geburtstag</string>
     <string name="detail_age_label">Nächstes Alter</string>
+    <string name="detail_event_years_label">Jahre</string>
     <string name="detail_edit_birthday_desc">Geburtstag bearbeiten</string>
     <string name="detail_placeholder_title">Wähle einen Kontakt</string>
     <string name="detail_placeholder_subtitle">Wähle links einen Kontakt aus, um Details anzuzeigen oder Geschenkideen zu verwalten.</string>
@@ -473,11 +504,12 @@
     <string name="labels_add_placeholder">Labelname</string>
     <string name="labels_add_confirm">Erstellen</string>
     <string name="labels_cancel">Abbrechen</string>
-    <string name="labels_assigned_contacts">Zugewiesene Kontakte (%1$d)</string>
     <string name="labels_all_card">Alle Labels</string>
     <string name="labels_all_card_desc">Alle Kontakte mit zugewiesenen Labels</string>
-    <string name="labels_count_contacts_one">1 Kontakt</string>
-    <string name="labels_count_contacts_many">%1$d Kontakte</string>
+    <plurals name="labels_count_contacts">
+        <item quantity="one">%1$d Kontakt</item>
+        <item quantity="other">%1$d Kontakte</item>
+    </plurals>
     <string name="labels_section_hidden">Verborgene Labels</string>
     <string name="labels_section_ignored">Ignorierte Labels</string>
     <string name="settings_search">Einstellungen durchsuchen</string>
@@ -494,6 +526,19 @@
     <string name="settings_storage_cache_cleared">Cache geleert</string>
     <string name="settings_about_help_info_desc">Version, Datenschutzerklärung und Lizenzen</string>
     <string name="opensource_licenses">Open-Source-Lizenzen</string>
+    <string name="license_desc_compose">Modernes Toolkit zur Erstellung nativer Android-Benutzeroberflächen.</string>
+    <string name="license_desc_material3">Material Design 3 Komponenten und Theming für Compose.</string>
+    <string name="license_desc_navigation3">Typsichere Navigationsbibliothek für Jetpack Compose.</string>
+    <string name="license_desc_glance">Compose-basiertes Framework für Android-App-Widgets.</string>
+    <string name="license_desc_workmanager">Zuverlässige Planung und Ausführung von Hintergrundaufgaben unter Android.</string>
+    <string name="license_desc_splashscreen">Kompatibilitätsbibliothek für den System-Startbildschirm ab Android 12.</string>
+    <string name="license_desc_appfunctions">Stellt App-Funktionen für lokale KI-Assistenten und System-Kurzbefehle bereit.</string>
+    <string name="license_desc_hilt">Dependency-Injection-Bibliothek für Android.</string>
+    <string name="license_desc_room">SQLite-Objekt-Mapping-Bibliothek für lokale Datenbanken.</string>
+    <string name="license_desc_kotlinx">Asynchrone Programmierung und JSON-Serialisierung.</string>
+    <string name="license_desc_coil">Bildlade-Bibliothek für Android und Compose Multiplatform (Coil 3).</string>
+    <string name="license_desc_haze">Glasmorphismus- und progressive Weichzeichner-Effekte für Compose.</string>
+    <string name="license_desc_materialkolor">Dynamische Material-You-Farbschemagenerierung im HCT-Farbraum.</string>
     <string name="storage_management_title">Speicher &amp; Cache</string>
     <string name="storage_management_desc">Datenbankgröße und App-Cache verwalten</string>
     <string name="storage_overview_title">Speicherübersicht</string>

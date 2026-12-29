@@ -2,6 +2,7 @@
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,8 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.app.ActivityCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.domain.model.NotificationRule
@@ -56,6 +57,7 @@ import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.notifications
 import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.notifications.components.NotificationRuleItem
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
+import com.heckmannch.birthdaybuddy.util.openAppSettings
 
 private const val TAG = "NotificationSettingsScreen"
 
@@ -74,11 +76,13 @@ fun NotificationSettingsScreen(
     val persistentNotifications = uiState.persistentNotifications
     val rules = uiState.notificationRules
     val hasSystemPermission = uiState.hasSystemNotificationPermission
+    val canScheduleExactAlarms = uiState.canScheduleExactAlarms
 
     var hasAttemptedPermission by rememberSaveable { mutableStateOf(false) }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    LifecycleResumeEffect(Unit) {
         viewModel.onIntent(NotificationIntent.RefreshPermissionStatus)
+        onPauseOrDispose { }
     }
 
     val state = rememberNotificationSettingsState()
@@ -97,6 +101,7 @@ fun NotificationSettingsScreen(
         persistentNotifications = persistentNotifications,
         rules = rules,
         hasSystemPermission = hasSystemPermission,
+        canScheduleExactAlarms = canScheduleExactAlarms,
         state = state,
         showBackButton = showBackButton,
         onToggleNotifications = { enabled ->
@@ -148,8 +153,36 @@ fun NotificationSettingsScreen(
                 }
             }
         },
+        onRequestExactAlarmPermission = { openExactAlarmSettings(context) },
         onNavigateBack = onNavigateBack,
     )
+}
+
+/**
+ * Opens the system settings screen for granting exact alarm permission (`SCHEDULE_EXACT_ALARM`)
+ * on Android 12+ (API 31+) with a safe fallback to the app details settings screen.
+ */
+@VisibleForTesting
+internal fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(intent)
+            return
+        } catch (e: Exception) {
+            Log.w(TAG, "Exakte-Alarm-Einstellungen konnten nicht geöffnet werden, Fallback auf App-Settings", e)
+        }
+    }
+    try {
+        context.openAppSettings()
+    } catch (e: Exception) {
+        Log.w(TAG, "App-Details-Einstellungen konnten nicht geöffnet werden", e)
+    }
 }
 
 /**
@@ -238,6 +271,7 @@ internal fun NotificationSettingsContent(
     rules: List<NotificationRule>,
     hasSystemPermission: Boolean,
     state: NotificationSettingsState,
+    canScheduleExactAlarms: Boolean = true,
     showBackButton: Boolean = true,
     onToggleNotifications: (Boolean) -> Unit,
     onTogglePersistent: (Boolean) -> Unit,
@@ -246,6 +280,7 @@ internal fun NotificationSettingsContent(
     onReplaceRule: (NotificationRule, Int, Int, Int) -> Unit,
     onDeleteRule: (NotificationRule) -> Unit,
     onRequestPermission: () -> Unit,
+    onRequestExactAlarmPermission: () -> Unit = {},
     onNavigateBack: () -> Unit,
 ) {
     SettingsSubpageScaffold(
@@ -286,6 +321,20 @@ internal fun NotificationSettingsContent(
                         )
                     }
                 }
+            }
+
+            FoldingVisibility(visible = notificationsEnabled && !canScheduleExactAlarms) {
+                SettingsNotice(
+                    title = stringResource(R.string.notifications_exact_alarm_title),
+                    message = stringResource(R.string.notifications_exact_alarm_desc),
+                    icon = Icons.Rounded.Schedule,
+                    tone = SettingsSemanticTone.Warning,
+                    action = {
+                        Button(onClick = onRequestExactAlarmPermission) {
+                            Text(stringResource(R.string.notifications_exact_alarm_btn))
+                        }
+                    },
+                )
             }
 
             FoldingVisibility(visible = notificationsEnabled) {

@@ -13,6 +13,7 @@ data class AppSettings(
     val calendarSyncEnabled: Boolean = false,
     val calendarId: Long? = null,
     val otherEventsEnabled: Boolean = false,
+    val showOtherEventsInHomeList: Boolean = false,
     val disabledOtherEventLabels: List<String> = emptyList(),
     val ignoredCouplePairs: List<String> = emptyList(),
     val birthdayCalendarColor: Int = DEFAULT_BIRTHDAY_CALENDAR_COLOR,
@@ -23,7 +24,8 @@ data class AppSettings(
     val themeAmoled: Boolean = false,
     val themeAccent: ThemeAccent = ThemeAccent.SYSTEM,
     val customAccentColor: String? = null,
-    val labelsEnabled: Boolean = true
+    val labelsEnabled: Boolean = true,
+    val hideEmptyLabels: Boolean = false
 ) {
     /**
      * Returns `true` if "Other events" is globally enabled and [eventKey] has not been
@@ -44,8 +46,8 @@ data class AppSettings(
 
     companion object {
         val DEFAULT_BIRTHDAY_CALENDAR_COLOR: Int = 0xFFE91E63.toInt()
-        val DEFAULT_ANNIVERSARY_CALENDAR_COLOR: Int = 0xFF9C27B0.toInt()
-        val DEFAULT_NAMEDAY_CALENDAR_COLOR: Int = 0xFFFF9800.toInt()
+        val DEFAULT_ANNIVERSARY_CALENDAR_COLOR: Int = 0xFFD81B60.toInt()
+        val DEFAULT_NAMEDAY_CALENDAR_COLOR: Int = 0xFF457B9D.toInt()
         val DEFAULT_CUSTOM_EVENT_CALENDAR_COLOR: Int = 0xFF2196F3.toInt()
     }
 }

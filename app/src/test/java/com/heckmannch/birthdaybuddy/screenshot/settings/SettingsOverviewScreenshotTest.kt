@@ -28,7 +28,6 @@ class SettingsOverviewScreenshotTest : BaseScreenshotTest() {
             SettingsContent(
                 initialTab = null,
                 onNavigateBack = {},
-                labelsEnabled = true,
             )
         }
         captureScreenshot()
@@ -40,7 +39,6 @@ class SettingsOverviewScreenshotTest : BaseScreenshotTest() {
             SettingsContent(
                 initialTab = null,
                 onNavigateBack = {},
-                labelsEnabled = true,
             )
         }
         captureScreenshot()
@@ -54,7 +52,6 @@ class SettingsOverviewScreenshotTest : BaseScreenshotTest() {
             SettingsContent(
                 initialTab = null,
                 onNavigateBack = {},
-                labelsEnabled = true,
             )
         }
         captureScreenshot()
@@ -66,7 +63,6 @@ class SettingsOverviewScreenshotTest : BaseScreenshotTest() {
             SettingsContent(
                 initialTab = null,
                 onNavigateBack = {},
-                labelsEnabled = true,
             )
         }
         captureScreenshot()

@@ -1,6 +1,7 @@
 package com.heckmannch.birthdaybuddy.data.repository
 
 import android.content.Context
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
 import com.google.common.truth.Truth.assertThat
@@ -26,11 +27,14 @@ import java.util.concurrent.TimeUnit
 /**
  * Unit tests for [NotificationSchedulerImpl] verifying:
  * - [NotificationSchedulerImpl.scheduleNext]: delegates to [AlarmScheduler.scheduleNextNotificationAlarm].
- * - [NotificationSchedulerImpl.cancelNotification]: delegates to [AlarmScheduler.cancelNotificationAlarm].
- * - [NotificationSchedulerImpl.snoozeNotification]: enqueues a SnoozeWorker OneTimeWorkRequest with
- *   a 2-hour delay, WORK_TAG_SNOOZE, and correct WorkData extras (including dynamic EventType extraction).
- * - [NotificationSchedulerImpl.reshowNotification]: enqueues a SnoozeWorker OneTimeWorkRequest with
- *   the specified delay (or default 500ms) and correct WorkData extras.
+ * - [NotificationSchedulerImpl.cancelNotification]: delegates to [AlarmScheduler.cancelNotificationAlarm]
+ *   and cancels all snoozed work.
+ * - [NotificationSchedulerImpl.cancelSnoozedNotification]: cancels unique work `"snooze_<pendingId>"`.
+ * - [NotificationSchedulerImpl.snoozeNotification]: enqueues unique work `"snooze_<pendingId>"` with
+ *   [ExistingWorkPolicy.REPLACE], 2-hour delay, `WORK_TAG_SNOOZE`, and compact WorkData (omitting
+ *   unbounded `EXTRA_LOOKUP_KEYS` when `pendingId > 0`).
+ * - [NotificationSchedulerImpl.reshowNotification]: enqueues unique work `"snooze_<pendingId>"` with
+ *   [ExistingWorkPolicy.REPLACE] and the specified delay (or default 500ms).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -59,7 +63,7 @@ class NotificationSchedulerImplTest {
     }
 
     // =========================================================================
-    // scheduleNext (scheduleNotificationAlarm) & cancelNotification (cancelAll)
+    // scheduleNext & cancelNotification / cancelSnoozedNotification
     // =========================================================================
 
     @Test
@@ -97,14 +101,23 @@ class NotificationSchedulerImplTest {
         verify(exactly = 1) { workManager.cancelAllWorkByTag(NotificationActions.WORK_TAG_SNOOZE) }
     }
 
+    @Test
+    fun `cancelSnoozedNotification - cancels unique work for pendingId`() {
+        scheduler.cancelSnoozedNotification(pendingId = 42)
+
+        verify(exactly = 1) { workManager.cancelUniqueWork("snooze_42") }
+    }
+
     // =========================================================================
-    // snoozeNotification (scheduleSnooze) Tests
+    // snoozeNotification Tests
     // =========================================================================
 
     @Test
-    fun `snoozeNotification - enqueues OneTimeWorkRequest with WORK_TAG_SNOOZE, 2 hours delay, and correct data`() {
+    fun `snoozeNotification - enqueues unique work with REPLACE, WORK_TAG_SNOOZE, 2 hours delay, and compact data`() {
         val workRequestSlot = slot<OneTimeWorkRequest>()
-        every { workManager.enqueue(capture(workRequestSlot)) } returns mockk(relaxed = true)
+        every {
+            workManager.enqueueUniqueWork("snooze_101", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
 
         val pendingId = 101
         val daysBefore = 1
@@ -116,7 +129,13 @@ class NotificationSchedulerImplTest {
             lookupKeys = lookupKeys
         )
 
-        verify(exactly = 1) { workManager.enqueue(any<OneTimeWorkRequest>()) }
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_101",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
 
         val captured = workRequestSlot.captured
         assertThat(captured.tags).contains(NotificationActions.WORK_TAG_SNOOZE)
@@ -125,15 +144,16 @@ class NotificationSchedulerImplTest {
         val inputData = captured.workSpec.input
         assertThat(inputData.getInt(NotificationActions.EXTRA_PENDING_ID, -1)).isEqualTo(101)
         assertThat(inputData.getInt(NotificationActions.EXTRA_DAYS_BEFORE, -1)).isEqualTo(1)
-        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)?.toList())
-            .containsExactly("contact_lookup_key_alpha")
+        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)).isNull()
         assertThat(inputData.getString(NotificationActions.EXTRA_EVENT_TYPE)).isEqualTo(EventType.BIRTHDAY.name)
     }
 
     @Test
     fun `snoozeNotification - with anniversary key - extracts ANNIVERSARY event type in work data`() {
         val workRequestSlot = slot<OneTimeWorkRequest>()
-        every { workManager.enqueue(capture(workRequestSlot)) } returns mockk(relaxed = true)
+        every {
+            workManager.enqueueUniqueWork("snooze_202", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
 
         val anniversaryKey = NotificationKeyUtils.encodeKey("raw_key_anniv", EventType.ANNIVERSARY)
         val lookupKeys = listOf(anniversaryKey)
@@ -144,19 +164,26 @@ class NotificationSchedulerImplTest {
             lookupKeys = lookupKeys
         )
 
-        verify(exactly = 1) { workManager.enqueue(any<OneTimeWorkRequest>()) }
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_202",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
 
         val captured = workRequestSlot.captured
         val inputData = captured.workSpec.input
         assertThat(inputData.getString(NotificationActions.EXTRA_EVENT_TYPE)).isEqualTo(EventType.ANNIVERSARY.name)
-        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)?.toList())
-            .containsExactly(anniversaryKey)
+        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)).isNull()
     }
 
     @Test
     fun `snoozeNotification - with name day key - extracts NAMEDAY event type in work data`() {
         val workRequestSlot = slot<OneTimeWorkRequest>()
-        every { workManager.enqueue(capture(workRequestSlot)) } returns mockk(relaxed = true)
+        every {
+            workManager.enqueueUniqueWork("snooze_303", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
 
         val nameDayKey = NotificationKeyUtils.encodeKey("raw_key_nameday", EventType.NAME_DAY)
         val lookupKeys = listOf(nameDayKey)
@@ -167,7 +194,13 @@ class NotificationSchedulerImplTest {
             lookupKeys = lookupKeys
         )
 
-        verify(exactly = 1) { workManager.enqueue(any<OneTimeWorkRequest>()) }
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_303",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
 
         val captured = workRequestSlot.captured
         val inputData = captured.workSpec.input
@@ -177,7 +210,9 @@ class NotificationSchedulerImplTest {
     @Test
     fun `snoozeNotification - with empty lookupKeys list - uses BIRTHDAY as default event type`() {
         val workRequestSlot = slot<OneTimeWorkRequest>()
-        every { workManager.enqueue(capture(workRequestSlot)) } returns mockk(relaxed = true)
+        every {
+            workManager.enqueueUniqueWork("snooze_404", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
 
         scheduler.snoozeNotification(
             pendingId = 404,
@@ -185,12 +220,81 @@ class NotificationSchedulerImplTest {
             lookupKeys = emptyList()
         )
 
-        verify(exactly = 1) { workManager.enqueue(any<OneTimeWorkRequest>()) }
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_404",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
 
         val captured = workRequestSlot.captured
         val inputData = captured.workSpec.input
         assertThat(inputData.getString(NotificationActions.EXTRA_EVENT_TYPE)).isEqualTo(EventType.BIRTHDAY.name)
-        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)).isEmpty()
+        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)).isNull()
+    }
+
+    @Test
+    fun `snoozeNotification - with large lookupKeys group exceeding 10 KB - succeeds without putting lookupKeys in Data`() {
+        val workRequestSlot = slot<OneTimeWorkRequest>()
+        every {
+            workManager.enqueueUniqueWork("snooze_777", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
+
+        // 500 keys * ~60 bytes = ~30 KB, which would crash WorkManager Data.Builder (10 KB limit) if serialized
+        val largeLookupKeys = (1..500).map { idx ->
+            "very_long_android_contact_lookup_key_${idx}_" + "x".repeat(24)
+        }
+
+        scheduler.snoozeNotification(
+            pendingId = 777,
+            daysBefore = 0,
+            lookupKeys = largeLookupKeys,
+        )
+
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_777",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
+
+        val inputData = workRequestSlot.captured.workSpec.input
+        assertThat(inputData.getInt(NotificationActions.EXTRA_PENDING_ID, -1)).isEqualTo(777)
+        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)).isNull()
+    }
+
+    @Test
+    fun `snoozeNotification - with invalid pendingId fallback and huge lookupKeys - bounds Data under 10 KB`() {
+        val workRequestSlot = slot<OneTimeWorkRequest>()
+        every {
+            workManager.enqueueUniqueWork("snooze_-1", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
+
+        val largeLookupKeys = (1..500).map { idx ->
+            "fallback_contact_lookup_key_${idx}_" + "y".repeat(30)
+        }
+
+        scheduler.snoozeNotification(
+            pendingId = -1,
+            daysBefore = 0,
+            lookupKeys = largeLookupKeys,
+        )
+
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_-1",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
+
+        val storedKeys = workRequestSlot.captured.workSpec.input
+            .getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)
+        assertThat(storedKeys).isNotNull()
+        assertThat(storedKeys!!.size).isGreaterThan(0)
+        assertThat(storedKeys.size).isLessThan(largeLookupKeys.size)
     }
 
     // =========================================================================
@@ -198,9 +302,11 @@ class NotificationSchedulerImplTest {
     // =========================================================================
 
     @Test
-    fun `reshowNotification - with custom delay - enqueues OneTimeWorkRequest with specified delay and data`() {
+    fun `reshowNotification - with custom delay - enqueues unique work with REPLACE, specified delay, and compact data`() {
         val workRequestSlot = slot<OneTimeWorkRequest>()
-        every { workManager.enqueue(capture(workRequestSlot)) } returns mockk(relaxed = true)
+        every {
+            workManager.enqueueUniqueWork("snooze_505", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
 
         val pendingId = 505
         val daysBefore = 3
@@ -215,7 +321,13 @@ class NotificationSchedulerImplTest {
             delayMillis = delayMillis
         )
 
-        verify(exactly = 1) { workManager.enqueue(any<OneTimeWorkRequest>()) }
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_505",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
 
         val captured = workRequestSlot.captured
         assertThat(captured.tags).contains(NotificationActions.WORK_TAG_SNOOZE)
@@ -224,15 +336,16 @@ class NotificationSchedulerImplTest {
         val inputData = captured.workSpec.input
         assertThat(inputData.getInt(NotificationActions.EXTRA_PENDING_ID, -1)).isEqualTo(505)
         assertThat(inputData.getInt(NotificationActions.EXTRA_DAYS_BEFORE, -1)).isEqualTo(3)
-        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)?.toList())
-            .containsExactly("key_reshow_1", "key_reshow_2")
+        assertThat(inputData.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)).isNull()
         assertThat(inputData.getString(NotificationActions.EXTRA_EVENT_TYPE)).isEqualTo(EventType.ANNIVERSARY.name)
     }
 
     @Test
-    fun `reshowNotification - with default delayMillis parameter - enqueues with 500ms delay`() {
+    fun `reshowNotification - with default delayMillis parameter - enqueues unique work with 500ms delay`() {
         val workRequestSlot = slot<OneTimeWorkRequest>()
-        every { workManager.enqueue(capture(workRequestSlot)) } returns mockk(relaxed = true)
+        every {
+            workManager.enqueueUniqueWork("snooze_606", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
 
         scheduler.reshowNotification(
             pendingId = 606,
@@ -241,7 +354,13 @@ class NotificationSchedulerImplTest {
             eventType = EventType.BIRTHDAY
         )
 
-        verify(exactly = 1) { workManager.enqueue(any<OneTimeWorkRequest>()) }
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork(
+                "snooze_606",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
 
         val captured = workRequestSlot.captured
         assertThat(captured.workSpec.initialDelay).isEqualTo(500L)
@@ -249,5 +368,28 @@ class NotificationSchedulerImplTest {
         val inputData = captured.workSpec.input
         assertThat(inputData.getInt(NotificationActions.EXTRA_PENDING_ID, -1)).isEqualTo(606)
         assertThat(inputData.getString(NotificationActions.EXTRA_EVENT_TYPE)).isEqualTo(EventType.BIRTHDAY.name)
+    }
+
+    @Test
+    fun `snooze and reshow for same pendingId - share unique work name with REPLACE policy`() {
+        scheduler.reshowNotification(
+            pendingId = 808,
+            daysBefore = 0,
+            lookupKeys = listOf("key_a"),
+            eventType = EventType.BIRTHDAY,
+        )
+        scheduler.snoozeNotification(
+            pendingId = 808,
+            daysBefore = 0,
+            lookupKeys = listOf("key_a"),
+        )
+
+        verify(exactly = 2) {
+            workManager.enqueueUniqueWork(
+                "snooze_808",
+                ExistingWorkPolicy.REPLACE,
+                any<OneTimeWorkRequest>(),
+            )
+        }
     }
 }

@@ -111,7 +111,6 @@ class HomeScreenInsetsTest {
         }
         val uiState = SampleData.homeUiState.copy(
             contacts = testContacts,
-            availableLabels = listOf("Familie", "Freunde"),
         )
 
         composeRule.setContent {

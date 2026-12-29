@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
 import com.google.common.truth.Truth.assertThat
@@ -61,6 +62,7 @@ class NotificationActionReceiverTest {
     private val dismissNotificationUseCase = mockk<DismissNotificationUseCase>(relaxed = true)
     private val snoozeNotificationUseCase = mockk<SnoozeNotificationUseCase>(relaxed = true)
     private val reshowNotificationUseCase = mockk<ReshowNotificationUseCase>(relaxed = true)
+    private val notificationHelper = mockk<NotificationHelper>(relaxed = true)
     private val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
     private val entryPoint = mockk<NotificationActionReceiver.NotificationActionReceiverEntryPoint>()
 
@@ -88,6 +90,7 @@ class NotificationActionReceiverTest {
         every { entryPoint.dismissNotificationUseCase() } returns dismissNotificationUseCase
         every { entryPoint.snoozeNotificationUseCase() } returns snoozeNotificationUseCase
         every { entryPoint.reshowNotificationUseCase() } returns reshowNotificationUseCase
+        every { entryPoint.notificationHelper() } returns notificationHelper
 
         receiver = spyk(NotificationActionReceiver())
         every { receiver.goAsync() } returns pendingResult
@@ -113,6 +116,7 @@ class NotificationActionReceiverTest {
         receiver.onReceive(context, intent)
 
         verify(exactly = 1) { notificationManager.cancel(202) }
+        verify(exactly = 1) { notificationHelper.syncGroupSummaryAfterCancel(202) }
         coVerify(exactly = 1) { markNotificationAsDoneUseCase(15) }
         verify(exactly = 1) { pendingResult.finish() }
     }
@@ -167,6 +171,7 @@ class NotificationActionReceiverTest {
         receiver.onReceive(context, intent)
 
         verify(exactly = 1) { notificationManager.cancel(101) }
+        verify(exactly = 1) { notificationHelper.syncGroupSummaryAfterCancel(101) }
         verify(exactly = 1) {
             snoozeNotificationUseCase(
                 pendingId = 12,
@@ -186,7 +191,9 @@ class NotificationActionReceiverTest {
         every { entryPoint.snoozeNotificationUseCase() } returns SnoozeNotificationUseCase(realScheduler)
 
         val workRequestSlot = slot<OneTimeWorkRequest>()
-        every { workManager.enqueue(capture(workRequestSlot)) } returns mockk(relaxed = true)
+        every {
+            workManager.enqueueUniqueWork("snooze_12", ExistingWorkPolicy.REPLACE, capture(workRequestSlot))
+        } returns mockk(relaxed = true)
 
         val lookupKeys = arrayOf("contact_lookup_1")
         val intent = Intent(context, NotificationActionReceiver::class.java).apply {
@@ -200,7 +207,9 @@ class NotificationActionReceiverTest {
         receiver.onReceive(context, intent)
 
         verify(exactly = 1) { notificationManager.cancel(101) }
-        verify(exactly = 1) { workManager.enqueue(any<OneTimeWorkRequest>()) }
+        verify(exactly = 1) {
+            workManager.enqueueUniqueWork("snooze_12", ExistingWorkPolicy.REPLACE, any<OneTimeWorkRequest>())
+        }
 
         val capturedRequest = workRequestSlot.captured
         assertThat(capturedRequest.tags).contains(NotificationActions.WORK_TAG_SNOOZE)
@@ -209,8 +218,7 @@ class NotificationActionReceiverTest {
         assertThat(capturedRequest.workSpec.input.getInt(NotificationActions.EXTRA_DAYS_BEFORE, -1)).isEqualTo(3)
         assertThat(
             capturedRequest.workSpec.input.getNullableStringArray(NotificationActions.EXTRA_LOOKUP_KEYS)
-                ?.toList())
-            .containsExactly("contact_lookup_1")
+        ).isNull()
     }
 
     // =========================================================================

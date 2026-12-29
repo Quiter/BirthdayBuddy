@@ -18,16 +18,18 @@ data class AppSettingsEntity(
     val calendarSyncEnabled: Boolean = false,
     val calendarId: Long? = null,
     val otherEventsEnabled: Boolean = false,
+    val showOtherEventsInHomeList: Boolean = false,
     val disabledOtherEventLabels: List<String> = emptyList(),
     val ignoredCouplePairs: List<String> = emptyList(),
     val birthdayCalendarColor: Int = 0xFFE91E63.toInt(),
-    val anniversaryCalendarColor: Int = 0xFF9C27B0.toInt(),
-    val nameDayCalendarColor: Int = 0xFFFF9800.toInt(),
+    val anniversaryCalendarColor: Int = 0xFFD81B60.toInt(),
+    val nameDayCalendarColor: Int = 0xFF457B9D.toInt(),
     @ColumnInfo(name = "customEventCalendarColors")
     val customEventCalendarColorsJson: String = "{}",
     @ColumnInfo(name = "themeMode")
     val themeModeString: String = "SYSTEM",
     val themeAmoled: Boolean = false,
     val themeAccent: String = "SYSTEM",
-    val labelsEnabled: Boolean = true
+    val labelsEnabled: Boolean = true,
+    val hideEmptyLabels: Boolean = false
 )

@@ -1,103 +1,70 @@
-# Allgemeine Geschäftsbedingungen
+# Datenschutzerklärung
 
-Diese Bedingungen gelten für die BirthdayBuddy App (im Folgenden als „Anwendung“ bezeichnet) für
-mobile Geräte, die von Quiter (im Folgenden als „Dienstanbieter“ bezeichnet) als kostenloser Dienst
-erstellt wurde.
+Der Schutz Ihrer persönlichen Daten hat bei **BirthdayBuddy** höchste Priorität. Diese Datenschutzerklärung informiert Sie transparent darüber, welche Daten die App auf Ihrem Endgerät verarbeitet, wofür Systemberechtigungen benötigt werden und wie Sie jederzeit die volle Kontrolle über Ihre Daten behalten.
 
-Durch das Herunterladen oder die Nutzung der Anwendung stimmen Sie den folgenden Bedingungen
-automatisch zu. Es wird dringend empfohlen, diese Bedingungen vor der Nutzung der Anwendung
-gründlich zu lesen und zu verstehen.
+## 1. Verantwortlicher und Kontakt
 
-## Geistiges Eigentum
+Verantwortlich für die App BirthdayBuddy ist:
 
-Das unbefugte Kopieren, Modifizieren der Anwendung, jeglicher Teile der Anwendung oder unserer
-Marken ist strengstens untersagt. Versuche, den Quellcode der Anwendung zu extrahieren, die
-Anwendung in andere Sprachen zu übersetzen oder abgeleitete Versionen zu erstellen, sind nicht
-gestattet. Alle Marken, Urheberrechte, Datenbankrechte und sonstigen geistigen Eigentumsrechte im
-Zusammenhang mit der Anwendung bleiben Eigentum des Dienstanbieters.
+* **Entwickler / Projekt:** Christof Heckmann (Projektkennung: Quiter)
+* **E-Mail:** [geburtstagsbuddy@gmail.com](mailto:geburtstagsbuddy@gmail.com)
+* **Anschrift:** **PLZ / Ort / Straße vor Veröffentlichung durch den Betreiber zu ergänzen, sofern rechtlich erforderlich**
 
-## Leistungsänderungen
+Bei Fragen zum Datenschutz im Zusammenhang mit BirthdayBuddy können Sie sich jederzeit per E-Mail an die oben genannte Kontaktadresse wenden.
 
-Der Dienstanbieter ist bestrebt, sicherzustellen, dass die Anwendung so nützlich und effizient wie
-möglich ist. Daher behalten sie sich das Recht vor, die Anwendung jederzeit und aus beliebigem Grund
-zu ändern oder für ihre Dienste Gebühren zu erheben. Der Dienstanbieter versichert Ihnen, dass
-jegliche Gebühren für die Anwendung oder ihre Dienste Ihnen gegenüber klar kommuniziert werden.
+## 2. Grundprinzip: 100 % Offline und keine Serverübertragung
 
-## Datensicherheit
+BirthdayBuddy wurde nach dem Prinzip der strengen Datensparsamkeit („Offline-First“) entwickelt:
 
-Die Anwendung speichert und verarbeitet personenbezogene Daten, die Sie dem Dienstanbieter zur
-Verfügung gestellt haben, um den Dienst bereitzustellen. Es liegt in Ihrer Verantwortung, die
-Sicherheit Ihres Telefons und den Zugriff auf die Anwendung zu gewährleisten. Der Dienstanbieter rät
-dringend davon ab, Ihr Telefon zu „jailbreaken“ oder zu „rooten“, da dies das Entfernen von
-Softwareeinschränkungen und Limitierungen des offiziellen Betriebssystems Ihres Geräts bedeutet.
-Solche Aktionen könnten Ihr Telefon für Malware, Viren und bösartige Programme anfällig machen, die
-Sicherheitsfunktionen Ihres Telefons beeinträchtigen und dazu führen, dass die Anwendung nicht
-ordnungsgemäß oder gar nicht funktioniert.
+* **Keine Internetberechtigung:** Die App fordert im Android-Systemmanifest **keine** Berechtigung für den Netzwerk- oder Internetzugriff (INTERNET) an und kann technisch keine Netzwerkverbindungen aufbauen.
+* **Keine eigenen Server:** Es existieren keine Backend-Server oder Cloud-Datenbanken des Entwicklers. Weder der Entwickler noch Dritte erhalten durch BirthdayBuddy Zugriff auf Ihr Adressbuch oder Ihre Termine.
+* **Kein Tracking und keine Werbung:** BirthdayBuddy enthält keinerlei Analyse-, Telemetrie-, Crash-Reporting- oder Werbe-SDKs und nutzt **keine** Google Play Services.
 
-## Dienste von Drittanbietern
+Sämtliche Verarbeitungsschritte finden ausschließlich lokal auf Ihrem Android-Endgerät statt.
 
-Bitte beachten Sie, dass die Anwendung Dienste von Drittanbietern nutzt, die ihre eigenen
-Allgemeinen Geschäftsbedingungen haben. Unten finden Sie die Links zu den Allgemeinen
-Geschäftsbedingungen der von der Anwendung genutzten Drittanbieter:
+## 3. Verarbeitete Daten und Android-Berechtigungen
 
-* [Google Play Services](https://policies.google.com/terms)
+Um Geburtstage, Hochzeitstage, Namenstage und weitere Kontakt-Ereignisse darzustellen und daran zu erinnern, greift BirthdayBuddy ausschließlich bei ausdrücklich erteilter Systemberechtigung lokal auf folgende Schnittstellen zu:
 
-## Haftungsbeschränkungen
+* **Kontakte lesen (READ_CONTACTS):** Dient dem lokalen Auslesen relevanter Einträge aus dem Android-System-Adressbuch (Namen, Profilbild-Verweise, Kontaktgruppen/Labels, Telefonnummern, vorhandene Messenger-Verknüpfungen sowie Datumsfelder wie Geburtstage, Jahrestage, Namenstage und benutzerdefinierte Ereignisse). Diese Daten werden benötigt, um Ereignisse in der App und optional im Homescreen-Widget anzuzeigen.
+* **Kontakte bearbeiten (WRITE_CONTACTS – optional):** Wird ausschließlich dann verwendet, wenn Sie in BirthdayBuddy aktiv ein Geburtsdatum für einen Kontakt eintragen oder ändern. Die Änderung wird direkt im Android-System-Adressbuch gespeichert. Ohne Schreibberechtigung bleibt BirthdayBuddy im reinen Lesemodus nutzbar.
+* **Kalender lesen und schreiben (READ_CALENDAR / WRITE_CALENDAR – optional):** Wird nur angefordert, wenn Sie in den Einstellungen die Kalender-Synchronisation aktivieren. BirthdayBuddy legt dann lokale Kalender unter dem lokalen Kontonamen „BirthdayBuddy“ im Android-Systemkalender an und trägt dort Ihre aktivierten Geburtstage und Ereignisse lokal ein.
+* **Benachrichtigungen und exakte Alarme (POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM – optional):** Werden ausschließlich verwendet, um lokal konfigurierte Erinnerungen zuverlässig zu den von Ihnen festgelegten Uhrzeiten auf Ihrem Gerät anzuzeigen.
+* **Start nach Geräteneustart (RECEIVE_BOOT_COMPLETED):** Ermöglicht es der App, geplante lokale Erinnerungen sowie die tägliche Aktualisierung des Homescreen-Widgets nach einem Neustart des Geräts, einem App-Update oder einer Zeit-/Zeitzonenänderung lokal neu einzuplanen.
 
-Bitte beachten Sie, dass der Dienstanbieter für bestimmte Aspekte keine Verantwortung übernimmt.
-Einige Funktionen der Anwendung erfordern eine aktive Internetverbindung (WLAN oder Mobilfunk). Der
-Dienstanbieter kann nicht verantwortlich gemacht werden, wenn die Anwendung aufgrund fehlender
-WLAN-Verbindung oder verbrauchtem Datenvolumen nicht voll funktionsfähig ist.
+## 4. Lokale Datenspeicherung, Caching und Backups
 
-Wenn Sie die Anwendung außerhalb eines WLAN-Bereichs nutzen, beachten Sie bitte, dass die
-Vertragsbedingungen Ihres Mobilfunkanbieters weiterhin gelten. Folglich können Ihnen Kosten für die
-Datennutzung oder andere Gebühren von Drittanbietern entstehen. Durch die Nutzung der Anwendung
-akzeptieren Sie die Verantwortung für solche Gebühren, einschließlich Roaming-Gebühren, wenn Sie die
-Anwendung außerhalb Ihres Heimatgebiets nutzen. Wenn Sie nicht der Rechnungszahler für das Gerät
-sind, gehen wir davon aus, dass Sie die Erlaubnis des Rechnungszahlers erhalten haben.
+BirthdayBuddy trennt zwischengespeicherte Systemkontakte strikt von Ihren persönlichen App-Einstellungen:
 
-Ebenso kann der Dienstanbieter nicht immer die Verantwortung für Ihre Nutzung der Anwendung
-übernehmen. Es liegt beispielsweise in Ihrer Verantwortung, sicherzustellen, dass Ihr Gerät
-aufgeladen bleibt. Wenn Ihr Akku leer ist und Sie nicht auf den Dienst zugreifen können, kann der
-Dienstanbieter nicht verantwortlich gemacht werden.
+* **Lokaler Kontakt-Cache (AppDatabase):** Aus dem System-Adressbuch gelesene Kontaktdaten, der Status ausstehender Benachrichtigungen sowie lokal zwischengespeicherte Kontaktbilder (interner Bild-Cache) werden ausschließlich lokal im geschützten App-Speicher vorgehalten. Diese Datenbank ist über die Android-Sicherungsregeln explizit vom Cloud-Backup und vom Gerätetransfer ausgeschlossen.
+* **App-Einstellungen und Zusatzdaten (SettingsDatabase):** Ihre App-Konfiguration (Design, Farbschema, Filteroptionen), Benachrichtigungsregeln, Label-Einstellungen sowie von Ihnen in der App hinterlegte Geschenkideen und Ehepartner-Verknüpfungen (gespeichert über technische Kontakt-Lookup-Keys) liegen in einer separaten Einstellungsdatenbank. Diese Einstellungsdatenbank kann über die betriebssystemseitige Android-Datensicherung (z. B. Google-Cloud-Backup, sofern in Ihren Android-Systemeinstellungen aktiviert) sowie beim direkten Android-Gerät-zu-Gerät-Transfer gesichert und wiederhergestellt werden. Auf etwaige Sicherungen Ihres Betriebssystem-Anbieters hat der Entwickler keinen Zugriff; hierfür gelten die Datenschutzbestimmungen des jeweiligen Plattformanbieters.
+* **Manueller lokaler JSON-Export und -Import:** Über „Einstellungen → Backup“ können Sie Ihre Geschenkideen (einschließlich Kontaktname und Lookup-Key zur Wiederzuordnung) auf eigenen Wunsch als lokale JSON-Datei über die Android-Dateiauswahl exportieren und importieren. Wo diese Datei gespeichert wird (lokaler Gerätespeicher oder ein von Ihnen gewählter Speicheranbieter), entscheiden allein Sie.
 
-## Informationsgenauigkeit
+## 5. Optionale Systemintegration und Weitergabe auf Nutzeraktion
 
-Hinsichtlich der Verantwortung des Dienstanbieters für Ihre Nutzung der Anwendung ist zu beachten,
-dass wir uns zwar bemühen, die Anwendung jederzeit aktuell und korrekt zu halten, wir uns jedoch auf
-Dritte verlassen, die uns Informationen zur Verfügung stellen. Der Dienstanbieter übernimmt keine
-Haftung für Verluste, direkt oder indirekt, die Ihnen dadurch entstehen, dass Sie sich
-ausschließlich auf diese Funktionalität der Anwendung verlassen.
+Eine Übergabe von Daten an andere Apps auf Ihrem Gerät erfolgt ausschließlich auf Ihre ausdrückliche Veranlassung hin:
 
-## Updates und Beendigung
+* **Telefon, SMS, Messenger und Kontakte-App:** Erst wenn Sie aktiv auf eine Aktionsschaltfläche tippen (z. B. Anrufen, SMS verfassen, Kontakt in der System-Kontakte-App bearbeiten oder einen Chat in einer installierten Messenger-App wie WhatsApp, Signal, Telegram, Threema, Viber, Facebook Messenger, Skype, Discord oder Google Meet öffnen), übergibt BirthdayBuddy die entsprechende Telefonnummer bzw. Kontakt-URI per lokalem Android-Intent an die gewählte App. Zur rein lokalen Anzeige passender Schaltflächen prüft BirthdayBuddy über die Android-Paketabfrage auf dem Gerät, welche unterstützten Messenger installiert sind; es werden dabei keine Daten versendet.
+* **Android 16+ System-Integration (AppFunctionService):** Auf Geräten ab Android 16 stellt BirthdayBuddy über die durch das Betriebssystem geschützte Schnittstelle AppFunctionService (Systemberechtigung BIND_APP_FUNCTION_SERVICE) lokale Funktionen bereit (Abfrage anstehender Geburtstage oder eines Kontaktgeburtstags sowie Vorbereiten einer Nachricht oder Geburtstagsänderung). Auf diese Schnittstelle können ausschließlich vom Android-System und von Ihnen autorisierte lokale System-Agenten oder Assistenten zugreifen – und nur solange BirthdayBuddy die Kontaktberechtigung besitzt. Das Absenden einer Nachricht oder Speichern einer Änderung erfordert stets Ihre Bestätigung.
+* **Homescreen-Widget:** Wenn Sie das optionale BirthdayBuddy-Widget zu Ihrem Startbildschirm hinzufügen, zeigt es lokal die nächsten anstehenden Geburtstage gemäß Ihren Label-Einstellungen an.
 
-Der Dienstanbieter möchte die Anwendung möglicherweise zu einem späteren Zeitpunkt aktualisieren.
-Die Anwendung ist derzeit gemäß den Anforderungen für das Betriebssystem verfügbar (und für alle
-weiteren Systeme, für die wir die Anwendung verfügbar machen). Sie müssen die Updates herunterladen,
-wenn Sie die Anwendung weiterhin nutzen möchten. Der Dienstanbieter garantiert nicht, dass die
-Anwendung immer so aktualisiert wird, dass sie für Sie relevant und/oder mit der auf Ihrem Gerät
-installierten Betriebssystemversion kompatibel ist. Sie erklären sich jedoch bereit,
-Aktualisierungen der Anwendung immer zu akzeptieren, wenn sie Ihnen angeboten werden. Der
-Dienstanbieter kann die Bereitstellung der Anwendung auch jederzeit einstellen und die Nutzung ohne
-Kündigungsfrist beenden. Sofern wir Sie nicht anders informieren, enden bei einer Kündigung (a) die
-Ihnen in diesen Bedingungen gewährten Rechte und Lizenzen; (b) Sie müssen die Nutzung der Anwendung
-einstellen und (falls erforderlich) von Ihrem Gerät löschen.
+## 6. Widerruf, Datenlöschung und Ihre Rechte
 
-## Änderungen dieser Allgemeinen Geschäftsbedingungen
+Da sämtliche Daten ausschließlich lokal auf Ihrem Gerät verarbeitet werden, können Sie Ihre Datenschutzrechte jederzeit unmittelbar selbst ausüben:
 
-Der Dienstanbieter kann seine Allgemeinen Geschäftsbedingungen regelmäßig aktualisieren. Daher wird
-Ihnen empfohlen, diese Seite regelmäßig auf Änderungen zu überprüfen. Der Dienstanbieter wird Sie
-über Änderungen informieren, indem er die neuen Allgemeinen Geschäftsbedingungen auf dieser Seite
-veröffentlicht.
+* **Widerruf von Berechtigungen:** Sie können jede erteilte Berechtigung (Kontakte, Kalender, Benachrichtigungen, Alarme) jederzeit in den Android-Systemeinstellungen entziehen. Sobald die Kontaktberechtigung (READ_CONTACTS) entzogen wird, leert BirthdayBuddy bei der nächsten Synchronisation automatisch den lokalen Kontakt-Cache (AppDatabase) und blendet Kontaktdaten in der App, im Widget, in Benachrichtigungen und über AppFunctionService aus.
+* **Lokale Daten und Cache löschen:** Unter „Einstellungen → Speicherverwaltung“ können Sie den App- und Bild-Cache jederzeit leeren sowie direkt die Android-App-Einstellungen öffnen, um sämtliche gespeicherten App-Daten vollständig zurückzusetzen. Lokale Kalendereinträge von BirthdayBuddy werden beim Deaktivieren der Kalender-Synchronisation automatisch aus dem Systemkalender entfernt.
+* **Deinstallation:** Durch das Deinstallieren von BirthdayBuddy werden alle lokalen Datenbanken und Caches der App vollständig vom Gerät gelöscht. Ihre Originalkontakte im Android-Adressbuch bleiben davon unberührt. Manuell exportierte JSON-Dateien sowie betriebssystemseitige Backups können Sie jederzeit am jeweiligen Speicherort löschen.
+* **Auskunft und Beschwerderecht:** Da der Entwickler keinerlei personenbezogene Nutzungsdaten erhebt oder speichert, liegen dem Entwickler keine Daten zu Ihrer Person vor. Unbeschadet dessen haben Sie bei datenschutzrechtlichen Anliegen das Recht, den Entwickler zu kontaktieren oder sich an eine zuständige Datenschutz-Aufsichtsbehörde zu wenden.
 
-Diese Geschäftsbedingungen sind ab dem **01.05.2026** gültig.
+## 7. Open-Source-Lizenz (GPLv3)
 
-## Kontakt
+BirthdayBuddy ist freie Open-Source-Software und steht unter der [GNU General Public License Version 3 (GPLv3)](https://www.gnu.org/licenses/gpl-3.0.html). Im Einklang mit dieser Lizenz sind Sie berechtigt, den Quellcode einzusehen, die Software zu kopieren, weiterzugeben und unter den Bedingungen der GPLv3 zu modifizieren. Die Software wird im Rahmen der gesetzlichen Zulässigkeit und gemäß den Bestimmungen der GPLv3 unentgeltlich und ohne Gewährleistung bereitgestellt.
 
-Wenn Sie Fragen oder Anregungen zu den Allgemeinen Geschäftsbedingungen haben, zögern Sie bitte
-nicht, den Dienstanbieter unter [geburtstagsbuddy@gmail.com](mailto:geburtstagsbuddy@gmail.com) zu
-kontaktieren.
+## 8. Aktualität und Änderungen dieser Datenschutzerklärung
 
-***
-Diese Seite mit den Allgemeinen Geschäftsbedingungen wurde mit
-dem [App Privacy Policy Generator](https://app-privacy-policy-generator.nisrulz.com/) erstellt.
+Diese Datenschutzerklärung kann bei neuen App-Funktionen oder geänderten rechtlichen Anforderungen angepasst werden. Die jeweils aktuelle Fassung ist jederzeit direkt in der App unter „Einstellungen → Über die App → Datenschutzerklärung“ einsehbar.
+
+---
+
+**Stand:** 01.12.2026

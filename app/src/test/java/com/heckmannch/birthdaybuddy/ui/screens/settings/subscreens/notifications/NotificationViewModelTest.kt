@@ -54,6 +54,7 @@ class NotificationViewModelTest {
         whenever(notificationRepository.allRules).thenReturn(flowOf(testRules))
         whenever(notificationRepository.getAllRulesImmediate()).thenReturn(testRules)
         whenever(permissionChecker.hasNotificationPermission()).thenReturn(true)
+        whenever(permissionChecker.canScheduleExactAlarms()).thenReturn(true)
 
         viewModel = NotificationViewModel(notificationRepository, settingsRepository, permissionChecker)
     }
@@ -66,28 +67,34 @@ class NotificationViewModelTest {
         assertThat(uiState.persistentNotifications).isFalse()
         assertThat(uiState.notificationRules).isEqualTo(testRules)
         assertThat(uiState.hasSystemNotificationPermission).isTrue()
+        assertThat(uiState.canScheduleExactAlarms).isTrue()
     }
 
     @Test
-    fun `refreshPermissionStatus should update uiState hasSystemNotificationPermission`() = runTest {
-        whenever(permissionChecker.hasNotificationPermission()).thenReturn(false)
-        val viewModel = NotificationViewModel(
-            notificationRepository,
-            settingsRepository,
-            permissionChecker
-        )
+    fun `refreshPermissionStatus should update uiState hasSystemNotificationPermission and canScheduleExactAlarms`() =
+        runTest {
+            whenever(permissionChecker.hasNotificationPermission()).thenReturn(false)
+            whenever(permissionChecker.canScheduleExactAlarms()).thenReturn(false)
+            val viewModel = NotificationViewModel(
+                notificationRepository,
+                settingsRepository,
+                permissionChecker
+            )
 
-        val collectJob = launch { viewModel.uiState.collect {} }
-        runCurrent()
-        assertThat(viewModel.uiState.value.hasSystemNotificationPermission).isFalse()
+            val collectJob = launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertThat(viewModel.uiState.value.hasSystemNotificationPermission).isFalse()
+            assertThat(viewModel.uiState.value.canScheduleExactAlarms).isFalse()
 
-        whenever(permissionChecker.hasNotificationPermission()).thenReturn(true)
-        viewModel.onIntent(NotificationIntent.RefreshPermissionStatus)
-        runCurrent()
+            whenever(permissionChecker.hasNotificationPermission()).thenReturn(true)
+            whenever(permissionChecker.canScheduleExactAlarms()).thenReturn(true)
+            viewModel.onIntent(NotificationIntent.RefreshPermissionStatus)
+            runCurrent()
 
-        assertThat(viewModel.uiState.value.hasSystemNotificationPermission).isTrue()
-        collectJob.cancel()
-    }
+            assertThat(viewModel.uiState.value.hasSystemNotificationPermission).isTrue()
+            assertThat(viewModel.uiState.value.canScheduleExactAlarms).isTrue()
+            collectJob.cancel()
+        }
 
     @Test
     fun `setNotificationsEnabled should delegate to repository`() = runTest {
@@ -217,6 +224,25 @@ class NotificationViewModelTest {
         )
         verify(notificationRepository, never()).deleteRule(any())
         verify(notificationRepository, never()).insertRule(any())
+    }
+
+    @Test
+    fun `replaceRule with already existing newDaysBefore aborts without deleting oldRule`() = runTest {
+        val oldRule = testRules[0] // daysBefore = 0
+        val conflictingDaysBefore = testRules[1].daysBefore // daysBefore = 1
+
+        viewModel.onIntent(
+            NotificationIntent.ReplaceRule(
+                oldRule = oldRule,
+                newDaysBefore = conflictingDaysBefore,
+                newHour = 12,
+                newMinute = 45
+            )
+        )
+
+        verify(notificationRepository, never()).deleteRule(any())
+        verify(notificationRepository, never()).insertRule(any())
+        verify(notificationRepository, never()).updateRule(any())
     }
 
     @Test

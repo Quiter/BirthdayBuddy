@@ -5,8 +5,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.toColorInt
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
 
-private const val LightContentLuminanceThreshold = 0.5f
+private const val WcagContrastOffset = 0.05f
 
 /**
  * Converts this [Color] to HSV components: hue in `0f..360f` degrees, saturation and value in
@@ -67,14 +69,49 @@ fun Color.darken(factor: Float): Color {
 }
 
 /**
- * Returns `true` when this color is dark enough to require light (white) foreground content for
- * legibility based on relative luminance.
+ * Computes the WCAG 2.1 contrast ratio `(max(L1, L2) + 0.05f) / (min(L1, L2) + 0.05f)` between
+ * this [Color] and [other] using relative sRGB luminances (`1f` to `21f`).
+ *
+ * Semi-transparent colors should be composited over their backing surface via `compositeOver`
+ * before measuring contrast.
  */
-fun Color.requiresLightContent(): Boolean = luminance() < LightContentLuminanceThreshold
+fun Color.contrastRatio(other: Color): Float {
+    val l1 = luminance()
+    val l2 = other.luminance()
+    return (max(l1, l2) + WcagContrastOffset) / (min(l1, l2) + WcagContrastOffset)
+}
 
 /**
- * Returns [Color.White] or [Color.Black], whichever provides stronger contrast on this background.
+ * Returns `true` when [lightContent] achieves a higher WCAG 2.1 contrast ratio against this
+ * background color than [darkContent].
  */
-fun Color.contrastingContent(): Color = if (requiresLightContent()) Color.White else Color.Black
+fun Color.requiresLightContent(
+    lightContent: Color = Color.White,
+    darkContent: Color = Color.Black,
+): Boolean = contrastRatio(lightContent) > contrastRatio(darkContent)
+
+/**
+ * Returns `true` when [lightContent] achieves a higher worst-case (minimum) WCAG 2.1 contrast
+ * ratio across all stops in this gradient color list than [darkContent], ensuring no region of a
+ * multi-stop gradient becomes unreadable.
+ */
+fun List<Color>.requiresLightContent(
+    lightContent: Color = Color.White,
+    darkContent: Color = Color.Black,
+): Boolean {
+    if (isEmpty()) return false
+    val minLightContrast = minOf { it.contrastRatio(lightContent) }
+    val minDarkContrast = minOf { it.contrastRatio(darkContent) }
+    return minLightContrast > minDarkContrast
+}
+
+/**
+ * Returns whichever of [lightContent] or [darkContent] achieves the higher WCAG 2.1 contrast
+ * ratio against this background color.
+ */
+fun Color.contrastingContent(
+    lightContent: Color = Color.White,
+    darkContent: Color = Color.Black,
+): Color = if (requiresLightContent(lightContent, darkContent)) lightContent else darkContent
 
 private fun Char.isHexDigit(): Boolean = isDigit() || uppercaseChar() in 'A'..'F'

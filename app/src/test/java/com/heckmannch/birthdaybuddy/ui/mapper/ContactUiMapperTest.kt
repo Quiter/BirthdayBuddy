@@ -190,6 +190,16 @@ class ContactUiMapperTest {
     }
 
     @Test
+    fun `from - age 27 returns REGULAR`() {
+        assertThat(BirthdayTier.from(27)).isEqualTo(BirthdayTier.REGULAR)
+    }
+
+    @Test
+    fun `from - age 10 returns MILESTONE_GOLD`() {
+        assertThat(BirthdayTier.from(10)).isEqualTo(BirthdayTier.MILESTONE_GOLD)
+    }
+
+    @Test
     fun `from - age 30 returns MILESTONE_GOLD`() {
         assertThat(BirthdayTier.from(30)).isEqualTo(BirthdayTier.MILESTONE_GOLD)
     }
@@ -200,8 +210,10 @@ class ContactUiMapperTest {
     }
 
     @Test
-    fun `from - age 7 returns CHILD`() {
-        assertThat(BirthdayTier.from(7)).isEqualTo(BirthdayTier.CHILD)
+    fun `from - single-digit ages including 0 and 5 return CHILD`() {
+        for (age in 0..9) {
+            assertThat(BirthdayTier.from(age)).isEqualTo(BirthdayTier.CHILD)
+        }
     }
 
     // ────────────────────────────────────────────────────────────────
@@ -258,6 +270,47 @@ class ContactUiMapperTest {
     }
 
     @Test
+    fun `mapToUiModels - preserves birthdayTier for couple-merged anniversaries`() {
+        val contacts = listOf(
+            // 50th golden anniversary (2024 - 1974 = 50 -> MILESTONE_GOLD)
+            Contact(
+                contactId = "1", lookupKey = "k1", fullName = "Alice Gold",
+                anniversary = LocalDate.of(1974, 5, 20), spouseLookupKey = "k2",
+            ),
+            Contact(
+                contactId = "2", lookupKey = "k2", fullName = "Bob Gold",
+                anniversary = LocalDate.of(1974, 5, 20), spouseLookupKey = "k1",
+            ),
+            // 25th silver anniversary (2024 - 1999 = 25 -> MILESTONE_SILVER)
+            Contact(
+                contactId = "3", lookupKey = "k3", fullName = "Clara Silver",
+                anniversary = LocalDate.of(1999, 5, 25), spouseLookupKey = "k4",
+            ),
+            Contact(
+                contactId = "4", lookupKey = "k4", fullName = "David Silver",
+                anniversary = LocalDate.of(1999, 5, 25), spouseLookupKey = "k3",
+            ),
+        )
+
+        val result = mapper.mapToUiModels(
+            contacts = contacts,
+            today = today,
+            selectedLabel = ContactLabels.LABEL_ANNIVERSARY,
+            labelsEnabled = true,
+            otherEventsEnabled = true,
+        )
+
+        assertThat(result).hasSize(2)
+        assertThat(result[0].isCouple).isTrue()
+        assertThat(result[0].nextAge).isEqualTo(50)
+        assertThat(result[0].birthdayTier).isEqualTo(BirthdayTier.MILESTONE_GOLD)
+
+        assertThat(result[1].isCouple).isTrue()
+        assertThat(result[1].nextAge).isEqualTo(25)
+        assertThat(result[1].birthdayTier).isEqualTo(BirthdayTier.MILESTONE_SILVER)
+    }
+
+    @Test
     fun `toUiModel - reacts immediately to default Locale changes on same instance`() {
         val originalLocale = Locale.getDefault()
         try {
@@ -297,5 +350,183 @@ class ContactUiMapperTest {
         } finally {
             Locale.setDefault(originalLocale)
         }
+    }
+
+    @Test
+    fun `mapToUiModels - showOtherEventsInHomeList true combines birthdays and other events chronologically`() {
+        val customKey = ContactLabels.customEventLabel("Jahrestag")
+        val disabledKey = ContactLabels.customEventLabel("DisabledEvent")
+
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                birthday = LocalDate.of(1990, 5, 25),       // +10 days
+                anniversary = LocalDate.of(2020, 5, 18),    // +3 days
+                nameDay = LocalDate.of(NO_YEAR_MARKER, 5, 20), // +5 days
+                customEvents = mapOf(
+                    customKey to LocalDate.of(2019, 5, 16),   // +1 day
+                    disabledKey to LocalDate.of(2018, 5, 17), // disabled
+                ),
+                labels = listOf("Familie"),
+                spouseLookupKey = "k2",
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Bob",
+                birthday = LocalDate.of(1988, 5, 22),       // +7 days
+                anniversary = LocalDate.of(2020, 5, 18),    // +3 days (merged with Alice)
+                labels = listOf("Freunde"),
+                spouseLookupKey = "k1",
+            ),
+        )
+
+        val mergedResult = mapper.mapToUiModels(
+            contacts = contacts,
+            today = today,
+            selectedLabel = null,
+            labelsEnabled = true,
+            otherEventsEnabled = true,
+            disabledOtherEventLabels = setOf(disabledKey),
+            showOtherEventsInHomeList = true,
+        )
+
+        // Expected chronological order:
+        // 1. Alice custom event (+1d)
+        // 2. Alice & Bob anniversary (+3d)
+        // 3. Alice name day (+5d)
+        // 4. Bob birthday (+7d)
+        // 5. Alice birthday (+10d)
+        assertThat(mergedResult).hasSize(5)
+        assertThat(mergedResult.map { it.id }.distinct()).hasSize(5)
+
+        assertThat(mergedResult[0].fullName).isEqualTo("Alice")
+        assertThat(mergedResult[0].eventType).isEqualTo(EventType.CUSTOM)
+        assertThat(mergedResult[0].eventKey).isEqualTo(customKey)
+        assertThat(mergedResult[0].daysUntilNext).isEqualTo(1)
+        assertThat(mergedResult[0].labels).containsExactly("Familie")
+
+        assertThat(mergedResult[1].fullName).isEqualTo("Alice & Bob")
+        assertThat(mergedResult[1].eventType).isEqualTo(EventType.ANNIVERSARY)
+        assertThat(mergedResult[1].eventKey).isEqualTo(ContactLabels.LABEL_ANNIVERSARY)
+        assertThat(mergedResult[1].isCouple).isTrue()
+        assertThat(mergedResult[1].daysUntilNext).isEqualTo(3)
+        assertThat(mergedResult[1].labels).containsExactly("Familie", "Freunde")
+
+        assertThat(mergedResult[2].fullName).isEqualTo("Alice")
+        assertThat(mergedResult[2].eventType).isEqualTo(EventType.NAME_DAY)
+        assertThat(mergedResult[2].eventKey).isEqualTo(ContactLabels.LABEL_NAME_DAY)
+        assertThat(mergedResult[2].daysUntilNext).isEqualTo(5)
+
+        assertThat(mergedResult[3].fullName).isEqualTo("Bob")
+        assertThat(mergedResult[3].eventType).isEqualTo(EventType.BIRTHDAY)
+        assertThat(mergedResult[3].eventKey).isNull()
+        assertThat(mergedResult[3].daysUntilNext).isEqualTo(7)
+
+        assertThat(mergedResult[4].fullName).isEqualTo("Alice")
+        assertThat(mergedResult[4].eventType).isEqualTo(EventType.BIRTHDAY)
+        assertThat(mergedResult[4].eventKey).isNull()
+        assertThat(mergedResult[4].daysUntilNext).isEqualTo(10)
+    }
+
+    @Test
+    fun `mapToUiModels - showOtherEventsInHomeList false keeps only birthdays when selectedLabel is null`() {
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                birthday = LocalDate.of(1990, 5, 25),
+                anniversary = LocalDate.of(2020, 5, 18),
+                nameDay = LocalDate.of(NO_YEAR_MARKER, 5, 20),
+            ),
+        )
+
+        val result = mapper.mapToUiModels(
+            contacts = contacts,
+            today = today,
+            selectedLabel = null,
+            labelsEnabled = true,
+            otherEventsEnabled = true,
+            showOtherEventsInHomeList = false,
+        )
+
+        assertThat(result).hasSize(1)
+        assertThat(result[0].eventType).isEqualTo(EventType.BIRTHDAY)
+        assertThat(result[0].daysUntilNext).isEqualTo(10)
+    }
+
+    @Test
+    fun `mapToUiModels - showOtherEventsInHomeList true does not mix events into LABEL_NO_BIRTHDAY`() {
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "No Birthday With Anniversary",
+                birthday = null,
+                anniversary = LocalDate.of(2020, 5, 18),
+            ),
+        )
+
+        val result = mapper.mapToUiModels(
+            contacts = contacts,
+            today = today,
+            selectedLabel = ContactLabels.LABEL_NO_BIRTHDAY,
+            labelsEnabled = true,
+            otherEventsEnabled = true,
+            showOtherEventsInHomeList = true,
+        )
+
+        assertThat(result).hasSize(1)
+        assertThat(result[0].eventType).isEqualTo(EventType.BIRTHDAY)
+        assertThat(result[0].dateText).isEqualTo("-")
+    }
+
+    @Test
+    fun `mapToUiModels - assigns resolved event colors to non-birthday events and null to birthdays`() {
+        val customKey = ContactLabels.customEventLabel("Jahrestag")
+        val colors = mapOf(
+            ContactLabels.LABEL_ANNIVERSARY to 0xFFD81B60.toInt(),
+            ContactLabels.LABEL_NAME_DAY to 0xFF457B9D.toInt(),
+            customKey to 0xFF4CAF50.toInt(),
+        )
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Alice",
+                birthday = LocalDate.of(1990, 5, 25),
+                anniversary = LocalDate.of(2020, 5, 18),
+                nameDay = LocalDate.of(NO_YEAR_MARKER, 5, 20),
+                customEvents = mapOf(customKey to LocalDate.of(2022, 5, 22)),
+                spouseLookupKey = "k2",
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Bob",
+                anniversary = LocalDate.of(2020, 5, 18),
+                spouseLookupKey = "k1",
+            ),
+        )
+
+        val result = mapper.mapToUiModels(
+            contacts = contacts,
+            today = today,
+            selectedLabel = null,
+            labelsEnabled = true,
+            otherEventsEnabled = true,
+            showOtherEventsInHomeList = true,
+            eventColorResolver = { key -> colors.getValue(key) },
+        )
+
+        assertThat(result.first { it.eventType == EventType.BIRTHDAY }.eventColor).isNull()
+        val coupleAnniversary = result.first { it.eventType == EventType.ANNIVERSARY }
+        assertThat(coupleAnniversary.isCouple).isTrue()
+        assertThat(coupleAnniversary.eventColor).isEqualTo(0xFFD81B60.toInt())
+        assertThat(result.first { it.eventType == EventType.NAME_DAY }.eventColor).isEqualTo(0xFF457B9D.toInt())
+        assertThat(result.first { it.eventType == EventType.CUSTOM }.eventColor).isEqualTo(0xFF4CAF50.toInt())
     }
 }

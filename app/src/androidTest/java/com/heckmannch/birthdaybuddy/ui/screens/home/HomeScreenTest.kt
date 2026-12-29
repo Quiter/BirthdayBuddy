@@ -147,7 +147,6 @@ class HomeScreenTest {
                         giftIdeas = emptyList()
                     )
                 ),
-                availableLabels = listOf("Familie", "Freunde"),
                 selectedLabel = null
             )
         )

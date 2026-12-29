@@ -1,6 +1,8 @@
 package com.heckmannch.birthdaybuddy.ui.model
 
 import androidx.compose.runtime.Immutable
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
+import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.GiftIdea
 import java.time.LocalDate
 
@@ -34,6 +36,22 @@ data class ContactUiModel(
     val secondFullName: String? = null,
     val isCouple: Boolean = false,
     val birthdayTier: BirthdayTier = BirthdayTier.REGULAR,
+    val eventType: EventType = EventType.BIRTHDAY,
+    val eventKey: String? = null,
+    val eventColor: Int? = null,
 ) {
-    val hasGiftIdeas: Boolean get() = giftIdeas.any { it.text.isNotBlank() }
+    /**
+     * Resolves the ARGB seed color for non-birthday events, falling back to the canonical
+     * [AppSettings] default for [eventType] when [eventColor] is not explicitly populated.
+     * Returns `null` for [EventType.BIRTHDAY], which uses [birthdayTier] styling instead.
+     */
+    fun resolvedEventColorArgb(): Int? {
+        if (eventType == EventType.BIRTHDAY) return null
+        return eventColor ?: when (eventType) {
+            EventType.ANNIVERSARY -> AppSettings.DEFAULT_ANNIVERSARY_CALENDAR_COLOR
+            EventType.NAME_DAY -> AppSettings.DEFAULT_NAMEDAY_CALENDAR_COLOR
+            EventType.CUSTOM -> AppSettings.DEFAULT_CUSTOM_EVENT_CALENDAR_COLOR
+            EventType.BIRTHDAY -> null
+        }
+    }
 }

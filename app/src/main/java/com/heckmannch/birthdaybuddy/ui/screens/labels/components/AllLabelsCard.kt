@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,11 +28,11 @@ internal fun AllLabelsCard(
     modifier: Modifier = Modifier,
 ) {
     val gradientColors = if (isActive) labelActiveCardGradient() else defaultCardGradient()
-    val countText = if (contactsCount == 1) {
-        stringResource(R.string.labels_count_contacts_one)
-    } else {
-        stringResource(R.string.labels_count_contacts_many, contactsCount)
-    }
+    val countText = pluralStringResource(
+        R.plurals.labels_count_contacts,
+        contactsCount,
+        contactsCount,
+    )
 
     GlassCardLayout(
         modifier = modifier,

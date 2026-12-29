@@ -1,24 +1,33 @@
 package com.heckmannch.birthdaybuddy.platform.appfunctions
 
 import android.os.CancellationSignal
+import androidx.appfunctions.AppFunctionInvalidArgumentException
+import androidx.appfunctions.AppFunctionPermissionRequiredException
 import androidx.appfunctions.ExecuteAppFunctionRequest
 import androidx.appfunctions.ExecuteAppFunctionResponse
 import androidx.appfunctions.internal.AppFunctionInventory
+import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
 import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.LabelConfig
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
+import com.heckmannch.birthdaybuddy.ui.navigation.AppAction
 import com.heckmannch.birthdaybuddy.util.Clock
+import com.heckmannch.birthdaybuddy.util.IntentExtras
+import com.heckmannch.birthdaybuddy.util.IntentParser
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +53,7 @@ class BirthdayAppFunctionServiceTest {
 
     private val contactRepository: ContactRepository = mockk()
     private val settingsRepository: SettingsRepository = mockk()
+    private val permissionChecker: PermissionChecker = mockk()
 
     private class FakeClock(
         var currentDate: LocalDate = LocalDate.of(2026, 6, 15),
@@ -58,15 +68,17 @@ class BirthdayAppFunctionServiceTest {
 
     /**
      * Concrete test subclass of the abstract [BirthdayAppFunctionService].
-     * Injects the mocked repositories, fake clock, and test dispatcher directly,
+     * Injects the mocked repositories, fake clock, permission checker, and test dispatcher directly,
      * bypassing the Hilt injection that is not available in JVM unit tests.
      */
     private inner class TestBirthdayAppFunctionService : BirthdayAppFunctionService() {
         val installedPackages = mutableSetOf<String>()
 
         init {
+            attachBaseContext(ApplicationProvider.getApplicationContext())
             contactRepository = this@BirthdayAppFunctionServiceTest.contactRepository
             settingsRepository = this@BirthdayAppFunctionServiceTest.settingsRepository
+            permissionChecker = this@BirthdayAppFunctionServiceTest.permissionChecker
             ioDispatcher = mainDispatcherRule.testDispatcher
             deviceRegionProvider = object : DeviceRegionProvider {
                 override fun getCountryIso(): String = "DE"
@@ -127,9 +139,16 @@ class BirthdayAppFunctionServiceTest {
 
     @Before
     fun setUp() {
+        IntentParser.resetTokensForTesting()
+        every { permissionChecker.hasContactsPermission() } returns true
         coEvery { settingsRepository.getSettingsImmediate() } returns AppSettings(labelsEnabled = true)
         every { contactRepository.labelConfigs } returns flowOf(emptyList())
         service = TestBirthdayAppFunctionService()
+    }
+
+    @After
+    fun tearDown() {
+        IntentParser.resetTokensForTesting()
     }
 
     // ---- getUpcomingBirthdays ----------------------------------------------------------------
@@ -398,7 +417,7 @@ class BirthdayAppFunctionServiceTest {
         val intent = service.buildSendBirthdayMessageIntent(app = "whatsapp", phone = "+49 170 1234567")
 
         assertThat(intent.action).isEqualTo(android.content.Intent.ACTION_VIEW)
-        assertThat(intent.data.toString()).isEqualTo("https://wa.me/491701234567")
+        assertThat(intent.data.toString()).isEqualTo("https://api.whatsapp.com/send?phone=491701234567")
         assertThat(intent.`package`).isEqualTo("com.whatsapp")
     }
 
@@ -409,7 +428,7 @@ class BirthdayAppFunctionServiceTest {
         val intent = service.buildSendBirthdayMessageIntent(app = "whatsapp", phone = "+49 170 1234567")
 
         assertThat(intent.action).isEqualTo(android.content.Intent.ACTION_VIEW)
-        assertThat(intent.data.toString()).isEqualTo("https://wa.me/491701234567")
+        assertThat(intent.data.toString()).isEqualTo("https://api.whatsapp.com/send?phone=491701234567")
         assertThat(intent.`package`).isEqualTo("com.whatsapp.w4b")
     }
 
@@ -430,24 +449,26 @@ class BirthdayAppFunctionServiceTest {
         val intent = service.buildSendBirthdayMessageIntent(app = "whatsapp", phone = "+49 170 1234567")
 
         assertThat(intent.action).isEqualTo(android.content.Intent.ACTION_VIEW)
-        assertThat(intent.data.toString()).isEqualTo("https://wa.me/491701234567")
+        assertThat(intent.data.toString()).isEqualTo("https://api.whatsapp.com/send?phone=491701234567")
         assertThat(intent.`package`).isNull()
     }
 
     @Test
-    fun `buildSendBirthdayMessageIntent with signal generates valid uri`() {
+    fun `buildSendBirthdayMessageIntent with signal generates valid uri and targets Signal package`() {
         val intent = service.buildSendBirthdayMessageIntent(app = "signal", phone = "+49 170 1234567")
 
         assertThat(intent.action).isEqualTo(android.content.Intent.ACTION_VIEW)
-        assertThat(intent.data.toString()).isEqualTo("sgnl://send?phone=%2B491701234567")
+        assertThat(intent.data.toString()).isEqualTo("https://signal.me/#p/+491701234567")
+        assertThat(intent.`package`).isEqualTo("org.thoughtcrime.securesms")
     }
 
     @Test
-    fun `buildSendBirthdayMessageIntent with telegram generates valid uri`() {
+    fun `buildSendBirthdayMessageIntent with telegram generates valid uri with percent-encoded plus`() {
         val intent = service.buildSendBirthdayMessageIntent(app = "telegram", phone = "+49 170 1234567")
 
         assertThat(intent.action).isEqualTo(android.content.Intent.ACTION_VIEW)
-        assertThat(intent.data.toString()).isEqualTo("tg://msg?to=%2B491701234567")
+        assertThat(intent.data.toString()).isEqualTo("tg://resolve?phone=%2B491701234567")
+        assertThat(intent.data?.getQueryParameter("phone")).isEqualTo("+491701234567")
     }
 
     @Test
@@ -457,4 +478,223 @@ class BirthdayAppFunctionServiceTest {
         assertThat(intent.action).isEqualTo(android.content.Intent.ACTION_SENDTO)
         assertThat(intent.data.toString()).isEqualTo("smsto:+491701234567")
     }
+
+    @Test
+    fun `buildSendBirthdayMessageIntent throws InvalidArgumentException for unsupported app`() {
+        val result = runCatching {
+            service.buildSendBirthdayMessageIntent(app = "carrier_pigeon", phone = "+49 170 1234567")
+        }
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull())
+            .isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+    }
+
+    // ---- addBirthdayToContact ---------------------------------------------------------------
+
+    @Test
+    fun `addBirthdayToContact throws InvalidArgumentException when year is zero`() = runTest {
+        val result = runCatching {
+            service.addBirthdayToContact(contactId = "key1", year = 0, month = 5, day = 15)
+        }
+
+        assertThat(result.isFailure).isTrue()
+        val exception = result.exceptionOrNull()
+        assertThat(exception).isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        assertThat(exception?.message).contains("Invalid year 0")
+    }
+
+    @Test
+    fun `addBirthdayToContact throws InvalidArgumentException when year is negative`() = runTest {
+        val result = runCatching {
+            service.addBirthdayToContact(contactId = "key1", year = -1, month = 5, day = 15)
+        }
+
+        assertThat(result.isFailure).isTrue()
+        val exception = result.exceptionOrNull()
+        assertThat(exception).isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        assertThat(exception?.message).contains("Invalid year -1")
+    }
+
+    @Test
+    fun `addBirthdayToContact throws InvalidArgumentException when year is below 1900`() = runTest {
+        val result = runCatching {
+            service.addBirthdayToContact(contactId = "key1", year = 1899, month = 5, day = 15)
+        }
+
+        assertThat(result.isFailure).isTrue()
+        val exception = result.exceptionOrNull()
+        assertThat(exception).isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        assertThat(exception?.message).contains("Invalid year 1899")
+    }
+
+    @Test
+    fun `addBirthdayToContact throws InvalidArgumentException when year exceeds current year`() = runTest {
+        val nextYear = clock.currentDate.year + 1
+        val result = runCatching {
+            service.addBirthdayToContact(contactId = "key1", year = nextYear, month = 5, day = 15)
+        }
+
+        assertThat(result.isFailure).isTrue()
+        val exception = result.exceptionOrNull()
+        assertThat(exception).isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        assertThat(exception?.message).contains("Invalid year $nextYear")
+    }
+
+    @Test
+    fun `addBirthdayToContact succeeds when year is null even for Feb 29`() = runTest {
+        val contact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 5)
+        coEvery { contactRepository.getAllContactsImmediate() } returns listOf(contact)
+
+        val pendingIntent = service.addBirthdayToContact(
+            contactId = "key1",
+            year = null,
+            month = 2,
+            day = 29,
+        )
+
+        val shadowIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
+        assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_CONTACT_ID)).isEqualTo("key1")
+        assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_YEAR, -999))
+            .isEqualTo(NO_YEAR_MARKER)
+        assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, -1)).isEqualTo(2)
+        assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_DAY, -1)).isEqualTo(29)
+        assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)).isNotEmpty()
+    }
+
+    @Test
+    fun `addBirthdayToContact succeeds for valid year range including boundaries`() = runTest {
+        val contact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 5)
+        coEvery { contactRepository.getAllContactsImmediate() } returns listOf(contact)
+
+        for (validYear in listOf(BirthdayAppFunctionService.MIN_BIRTH_YEAR, 1995, clock.currentDate.year)) {
+            val pendingIntent = service.addBirthdayToContact(
+                contactId = "key1",
+                year = validYear,
+                month = 7,
+                day = 20,
+            )
+
+            val shadowIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
+            assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_CONTACT_ID)).isEqualTo("key1")
+            assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_YEAR, -1)).isEqualTo(validYear)
+            assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, -1)).isEqualTo(7)
+            assertThat(shadowIntent.getIntExtra(IntentExtras.APPFN_BIRTHDAY_DAY, -1)).isEqualTo(20)
+            assertThat(shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)).isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `addBirthdayToContact attaches single-use launch token accepted once by IntentParser`() =
+        runTest {
+            val contact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 5)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(contact)
+
+            val pendingIntent = service.addBirthdayToContact(
+                contactId = "key1",
+                year = 1995,
+                month = 7,
+                day = 20,
+            )
+
+            val shadowIntent = org.robolectric.Shadows.shadowOf(pendingIntent).savedIntent
+            val token = shadowIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)
+            assertThat(token).isNotEmpty()
+
+            // First parse authenticates and consumes the single-use token
+            val parsedAction = IntentParser.parse(shadowIntent)
+            assertThat(parsedAction).isEqualTo(
+                AppAction.OpenBirthdayPicker(
+                    contactLookupKey = "key1",
+                    year = 1995,
+                    month = 7,
+                    day = 20,
+                )
+            )
+
+            // Replaying the same intent must be rejected
+            assertThat(IntentParser.parse(shadowIntent)).isNull()
+        }
+
+    @Test
+    fun `addBirthdayToContact issues unique launch tokens per invocation`() = runTest {
+        val contact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 5)
+        coEvery { contactRepository.getAllContactsImmediate() } returns listOf(contact)
+
+        // Read firstToken before the second call because FLAG_UPDATE_CURRENT updates the
+        // PendingIntent's underlying Intent extras in place for the same requestCode.
+        val firstToken = org.robolectric.Shadows.shadowOf(
+            service.addBirthdayToContact(contactId = "key1", year = 1995, month = 7, day = 20)
+        ).savedIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)
+
+        val secondToken = org.robolectric.Shadows.shadowOf(
+            service.addBirthdayToContact(contactId = "key1", year = 1995, month = 7, day = 20)
+        ).savedIntent.getStringExtra(IntentExtras.APPFN_LAUNCH_TOKEN)
+
+        assertThat(firstToken).isNotEmpty()
+        assertThat(secondToken).isNotEmpty()
+        assertThat(firstToken).isNotEqualTo(secondToken)
+    }
+
+    // ---- Contacts permission revoked --------------------------------------------------------
+
+    @Test
+    fun `getUpcomingBirthdays returns empty list without querying contacts when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = service.getUpcomingBirthdays(withinDays = 30)
+
+            assertThat(result).isEmpty()
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
+
+    @Test
+    fun `getContactBirthday returns null without querying contacts when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = service.getContactBirthday("Anna")
+
+            assertThat(result).isNull()
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
+
+    @Test
+    fun `sendBirthdayMessage throws AppFunctionPermissionRequiredException when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = runCatching {
+                service.sendBirthdayMessage(contactId = "key1", app = "whatsapp")
+            }
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(result.exceptionOrNull())
+                .isInstanceOf(AppFunctionPermissionRequiredException::class.java)
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
+
+    @Test
+    fun `addBirthdayToContact throws AppFunctionPermissionRequiredException when permission is revoked`() =
+        runTest {
+            every { permissionChecker.hasContactsPermission() } returns false
+            val cachedContact = contactWithBirthdayInDays("key1", "Anna Schmidt", daysFromNow = 1)
+            coEvery { contactRepository.getAllContactsImmediate() } returns listOf(cachedContact)
+
+            val result = runCatching {
+                service.addBirthdayToContact(contactId = "key1", year = 1995, month = 7, day = 20)
+            }
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(result.exceptionOrNull())
+                .isInstanceOf(AppFunctionPermissionRequiredException::class.java)
+            coVerify(exactly = 0) { contactRepository.getAllContactsImmediate() }
+        }
 }

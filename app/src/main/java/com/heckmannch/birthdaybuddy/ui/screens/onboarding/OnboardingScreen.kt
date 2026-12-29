@@ -109,8 +109,9 @@ fun OnboardingScreen(
     }
 
     val contactLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-            if (isGranted) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            val readGranted = permissions[Manifest.permission.READ_CONTACTS] == true
+            if (readGranted) {
                 onPermissionGrantedSuccess()
             } else {
                 viewModel.onIntent(OnboardingIntent.RefreshPermissions)
@@ -146,7 +147,12 @@ fun OnboardingScreen(
         val shouldShowRationale =
             activity?.shouldShowRationale(Manifest.permission.READ_CONTACTS) ?: false
         if (shouldShowRationale || !uiState.hasContactPermission) {
-            contactLauncher.launch(Manifest.permission.READ_CONTACTS)
+            contactLauncher.launch(
+                arrayOf(
+                    Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.WRITE_CONTACTS,
+                )
+            )
         } else {
             context.openAppSettings()
         }
@@ -182,7 +188,7 @@ fun OnboardingScreen(
         onRequestContactPermission = onRequestContactPermission,
         onRequestNotificationPermission = onRequestNotificationPermission,
         onRequestCalendarPermission = onRequestCalendarPermission,
-        onFinish = { _, notificationsEnabled, calendarEnabled ->
+        onFinish = { notificationsEnabled, calendarEnabled ->
             viewModel.onIntent(
                 OnboardingIntent.CompleteOnboarding(
                     notificationsEnabled = notificationsEnabled && uiState.hasNotificationPermission,
@@ -201,9 +207,8 @@ fun OnboardingContent(
     onRequestContactPermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestCalendarPermission: () -> Unit,
-    onFinish: (contactsEnabled: Boolean, notificationsEnabled: Boolean, calendarEnabled: Boolean) -> Unit,
+    onFinish: (notificationsEnabled: Boolean, calendarEnabled: Boolean) -> Unit,
 ) {
-    var contactsEnabled by rememberSaveable { mutableStateOf(value = true) }
     var notificationsEnabled by rememberSaveable { mutableStateOf(value = true) }
     var calendarEnabled by rememberSaveable { mutableStateOf(value = true) }
 
@@ -263,8 +268,8 @@ fun OnboardingContent(
                     currentPage = pagerState.currentPage.coerceIn(0, (steps.size - 1).coerceAtLeast(0)),
                     pageCount = steps.size,
                     isNextEnabled = when (currentStep) {
-                        OnboardingStep.WELCOME -> true
-                        OnboardingStep.CONTACTS -> !contactsEnabled || uiState.hasContactPermission
+                        OnboardingStep.WELCOME,
+                        OnboardingStep.CONTACTS -> true
                         OnboardingStep.NOTIFICATIONS -> !notificationsEnabled || uiState.hasNotificationPermission
                         OnboardingStep.CALENDAR -> !calendarEnabled || uiState.hasCalendarPermission
                         OnboardingStep.CALENDAR_GUIDE,
@@ -293,8 +298,6 @@ fun OnboardingContent(
                 when (step) {
                     OnboardingStep.WELCOME -> WelcomePage()
                     OnboardingStep.CONTACTS -> ContactsPage(
-                        enabled = contactsEnabled,
-                        onEnabledChange = { contactsEnabled = it },
                         isGranted = uiState.hasContactPermission,
                         onGrant = onRequestContactPermission
                     )
@@ -324,12 +327,11 @@ fun OnboardingContent(
                     OnboardingStep.CALENDAR_GUIDE -> CalendarGuidePage()
 
                     OnboardingStep.READY -> ReadyPage(
-                        hasContactPermission = contactsEnabled && uiState.hasContactPermission,
+                        hasContactPermission = uiState.hasContactPermission,
                         notificationsEnabled = notificationsEnabled && uiState.hasNotificationPermission,
                         calendarSyncEnabled = calendarEnabled && uiState.hasCalendarPermission
                     ) {
                         onFinish(
-                            contactsEnabled,
                             notificationsEnabled,
                             calendarEnabled
                         )
@@ -351,7 +353,7 @@ fun OnboardingScreenContent(
     onRequestContactPermission: () -> Unit = {},
     onRequestNotificationPermission: () -> Unit = {},
     onRequestCalendarPermission: () -> Unit = {},
-    onFinish: (contactsEnabled: Boolean, notificationsEnabled: Boolean, calendarEnabled: Boolean) -> Unit = { _, _, _ -> },
+    onFinish: (notificationsEnabled: Boolean, calendarEnabled: Boolean) -> Unit = { _, _ -> },
 ) {
     OnboardingContent(
         uiState = uiState,
@@ -373,7 +375,7 @@ private fun OnboardingScreenPreview() {
             onRequestContactPermission = {},
             onRequestNotificationPermission = {},
             onRequestCalendarPermission = {},
-            onFinish = { _, _, _ -> }
+            onFinish = { _, _ -> }
         )
     }
 }

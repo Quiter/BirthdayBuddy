@@ -1,11 +1,5 @@
 ﻿package com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.storage
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -41,8 +35,7 @@ import com.heckmannch.birthdaybuddy.ui.components.settings.ThemedIcon
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BorderWidthThick
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeMedium
-
-private const val TAG = "StorageSettingsScreen"
+import com.heckmannch.birthdaybuddy.util.openAppSettings
 
 /**
  * Stateful entry point for the Storage Management settings subpage.
@@ -81,19 +74,7 @@ fun StorageSettingsScreen(
         snackbarHostState = snackbarHostState,
         showBackButton = showBackButton,
         onClearCacheClick = viewModel::clearCache,
-        onOpenAppInfoClick = {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-                if (context !is Activity) {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            }
-            try {
-                context.startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
-                Log.w(TAG, "Unable to open application details settings.", e)
-            }
-        },
+        onOpenAppInfoClick = { context.openAppSettings() },
         onNavigateBack = onNavigateBack,
     )
 }

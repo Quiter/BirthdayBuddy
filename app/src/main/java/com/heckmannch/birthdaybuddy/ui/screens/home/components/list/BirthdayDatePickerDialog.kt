@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,49 +38,98 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import com.heckmannch.birthdaybuddy.ui.components.AppSwitch
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaOnboardingCalendarDisabled
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaSurfaceContainerHigh
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BorderWidthThin
 import com.heckmannch.birthdaybuddy.ui.theme.ElevationHigh
+import com.heckmannch.birthdaybuddy.ui.theme.SpacingExtraSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingLarge
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
 import com.heckmannch.birthdaybuddy.ui.theme.WheelPickerItemHeight
-import com.heckmannch.birthdaybuddy.util.hasYear
 import java.time.LocalDate
 import java.time.Month
 import java.time.Year
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
+private const val MIN_PICKER_YEAR = 1900
+
 /**
- * Ein modularer, maßgeschneiderter Premium-DatePickerDialog in Walzen-Optik (Wheel-Picker),
- * der die optionale Eingabe des Geburtsjahres ermöglicht.
+ * Modular custom wheel-style birthday picker dialog supporting optional birth-year selection.
+ *
+ * Displays the resolved [contactName] above the dynamic date header when provided so the user
+ * can always verify which contact's birthday is being modified.
+ *
+ * @param initialDate Initially selected birthday date, or `null` to default to today.
+ * @param onDismissRequest Callback invoked when the dialog is dismissed.
+ * @param onDateSelected Callback invoked with the confirmed [LocalDate] (using [NO_YEAR_MARKER]
+ *   when year selection is disabled).
+ * @param contactName Optional resolved display name of the target contact shown in the header.
  */
 @Composable
 fun BirthdayDatePickerDialog(
     initialDate: LocalDate?,
     onDismissRequest: () -> Unit,
     onDateSelected: (LocalDate) -> Unit,
+    contactName: String? = null,
 ) {
     val today = remember { LocalDate.now() }
     val initialLocalDate = initialDate ?: today
 
-    var includeYear by remember { mutableStateOf(initialDate?.hasYear ?: false) }
-    var selectedDay by remember { mutableIntStateOf(initialLocalDate.dayOfMonth) }
-    var selectedMonth by remember { mutableIntStateOf(initialLocalDate.monthValue) }
-    var selectedYear by remember { mutableIntStateOf(if (initialLocalDate.hasYear) initialLocalDate.year else today.year) }
+    // Ensure the wheel range always covers the default [MIN_PICKER_YEAR..today.year] span
+    // as well as any pre-existing contact birth year outside that span so selectedYear
+    // can never fall outside the wheel's representable range.
+    val minYear = remember(initialLocalDate) {
+        if (initialLocalDate.hasYear) {
+            minOf(MIN_PICKER_YEAR, initialLocalDate.year)
+        } else {
+            MIN_PICKER_YEAR
+        }
+    }
+    val maxYear = remember(initialLocalDate, today) {
+        if (initialLocalDate.hasYear) {
+            maxOf(today.year, initialLocalDate.year)
+        } else {
+            today.year
+        }
+    }
+
+    var includeYear by rememberSaveable(initialDate) {
+        mutableStateOf(initialDate?.hasYear ?: false)
+    }
+    var selectedDay by rememberSaveable(initialDate) {
+        mutableIntStateOf(initialLocalDate.dayOfMonth)
+    }
+    var selectedMonth by rememberSaveable(initialDate) {
+        mutableIntStateOf(initialLocalDate.monthValue)
+    }
+    var selectedYear by rememberSaveable(initialDate) {
+        val rawYear = if (initialLocalDate.hasYear) initialLocalDate.year else today.year
+        mutableIntStateOf(rawYear.coerceIn(minYear, maxYear))
+    }
+
+    LaunchedEffect(minYear, maxYear) {
+        val clampedYear = selectedYear.coerceIn(minYear, maxYear)
+        if (selectedYear != clampedYear) {
+            selectedYear = clampedYear
+        }
+    }
+
+    val safeSelectedYear = selectedYear.coerceIn(minYear, maxYear)
 
     // Bestimme die maximale Anzahl an Tagen im Monat basierend auf Monat und Jahr (Schaltjahr-sicher)
-    val maxDays = remember(selectedMonth, selectedYear, includeYear) {
-        val yearVal = if (includeYear) selectedYear else NO_YEAR_MARKER
+    val maxDays = remember(selectedMonth, safeSelectedYear, includeYear) {
+        val yearVal = if (includeYear) safeSelectedYear else NO_YEAR_MARKER
         val monthEnum = Month.of(selectedMonth)
         monthEnum.length(Year.isLeap(yearVal.toLong()))
     }
@@ -97,8 +147,8 @@ fun BirthdayDatePickerDialog(
 
     // Dynamischer, lokalisierter Titel der aktuellen Selektion (z.B. "2. Juni" / "2. Juni 1989")
     val formattedDateText =
-        remember(selectedDay, selectedMonth, selectedYear, includeYear, locale) {
-            val yearVal = if (includeYear) selectedYear else NO_YEAR_MARKER
+        remember(selectedDay, selectedMonth, safeSelectedYear, includeYear, locale) {
+            val yearVal = if (includeYear) safeSelectedYear else NO_YEAR_MARKER
             val monthEnum = Month.of(selectedMonth)
             val maxDaysForMonth = monthEnum.length(Year.isLeap(yearVal.toLong()))
             val safeDay = selectedDay.coerceIn(1, maxDaysForMonth)
@@ -140,6 +190,17 @@ fun BirthdayDatePickerDialog(
                     .fillMaxWidth()
                     .padding(SpacingLarge)
             ) {
+                if (!contactName.isNullOrBlank()) {
+                    Text(
+                        text = contactName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = SpacingExtraSmall)
+                    )
+                }
+
                 // Dynamischer Header
                 Text(
                     text = formattedDateText,
@@ -176,14 +237,16 @@ fun BirthdayDatePickerDialog(
                     )
 
                     if (includeYear) {
-                        val years = remember { (1900..today.year).map { it.toString() } }
+                        val years = remember(minYear, maxYear) {
+                            (minYear..maxYear).map { it.toString() }
+                        }
                         Spacer(modifier = Modifier.width(SpacingSmall))
 
                         // Jahr-Walze
                         WheelPicker(
                             items = years,
-                            selectedIndex = (selectedYear - 1900).coerceIn(0, years.size - 1),
-                            onIndexSelected = { selectedYear = 1900 + it },
+                            selectedIndex = (safeSelectedYear - minYear).coerceIn(0, years.lastIndex),
+                            onIndexSelected = { selectedYear = minYear + it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -219,7 +282,7 @@ fun BirthdayDatePickerDialog(
                     Spacer(modifier = Modifier.width(SpacingSmall))
                     TextButton(
                         onClick = {
-                            val finalYear = if (includeYear) selectedYear else NO_YEAR_MARKER
+                            val finalYear = if (includeYear) safeSelectedYear else NO_YEAR_MARKER
                             val monthEnum = Month.of(selectedMonth)
                             val maxDaysForMonth = monthEnum.length(Year.isLeap(finalYear.toLong()))
                             val safeDay = selectedDay.coerceIn(1, maxDaysForMonth)
@@ -339,6 +402,7 @@ private fun BirthdayDatePickerDialogPreview() {
     BirthdayBuddyTheme {
         BirthdayDatePickerDialog(
             initialDate = LocalDate.of(1990, 5, 15),
+            contactName = "Anna Schmidt",
             onDismissRequest = {},
             onDateSelected = {}
         )

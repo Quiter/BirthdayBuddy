@@ -50,7 +50,7 @@ object SampleData {
         hasSignal = false,
         labels = listOf("Familie"),
         giftIdeas = emptyList(),
-        birthday = LocalDate.now(),
+        birthday = LocalDate.of(1986, 5, 18),
         birthdayTier = BirthdayTier.REGULAR, // nextAge = 40 → kein Milestone, kein Kind
     )
 
@@ -71,7 +71,7 @@ object SampleData {
         hasSignal = false,
         labels = listOf("Familie"),
         giftIdeas = listOf(giftIdea1, giftIdea2),
-        birthday = LocalDate.now().plusDays(2),
+        birthday = LocalDate.of(2021, 5, 20),
         birthdayTier = BirthdayTier.CHILD, // nextAge = 5 → in 0..9
     )
 
@@ -79,7 +79,6 @@ object SampleData {
 
     val homeUiState = HomeUiState(
         contacts = sampleContacts,
-        availableLabels = listOf("Familie", "Freunde", "Arbeit"),
         hasContactPermission = true,
     )
 

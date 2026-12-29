@@ -35,18 +35,12 @@ import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsItem
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsSection
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsSubpageScaffold
 import com.heckmannch.birthdaybuddy.ui.components.settings.SettingsSwitchItem
-import com.heckmannch.birthdaybuddy.ui.screens.home.components.labels.toDisplayLabel
 import com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.calendar.components.SetupStepsCard
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaSettingsOutlineMuted
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BorderWidthThin
 import com.heckmannch.birthdaybuddy.ui.theme.CalendarPresetColors
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeNormal
-
-private sealed interface ColorPickerTarget {
-    data class Standard(val type: CalendarSyncRepository.CalendarType) : ColorPickerTarget
-    data class CustomEvent(val eventKey: String) : ColorPickerTarget
-}
 
 /**
  * Entry point for the Calendar Synchronization settings subpage.
@@ -59,19 +53,10 @@ fun CalendarSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val calendarSyncEnabled = uiState.calendarSyncEnabled
-    val otherEventsEnabled = uiState.otherEventsEnabled
-    val anniversaryEnabled = uiState.anniversaryEnabled
-    val nameDayEnabled = uiState.nameDayEnabled
     val birthdayColor = uiState.birthdayCalendarColor
-    val anniversaryColor = uiState.anniversaryCalendarColor
-    val nameDayColor = uiState.nameDayCalendarColor
-    val customEventCalendars = uiState.customEventCalendars
     val hasPermission = uiState.hasCalendarPermission
 
-    var activeColorPickerTarget by remember {
-        mutableStateOf<ColorPickerTarget?>(null)
-    }
-    var activeColorPickerInitialColor by remember { mutableStateOf(Color.Unspecified) }
+    var showBirthdayColorPicker by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -106,23 +91,10 @@ fun CalendarSettingsScreen(
     CalendarSettingsScreenContent(
         calendarSyncEnabled = calendarSyncEnabled && hasPermission,
         hasPermission = hasPermission,
-        otherEventsEnabled = otherEventsEnabled,
-        anniversaryEnabled = anniversaryEnabled,
-        nameDayEnabled = nameDayEnabled,
         birthdayColor = birthdayColor,
-        anniversaryColor = anniversaryColor,
-        nameDayColor = nameDayColor,
-        customEventCalendars = customEventCalendars,
         showBackButton = showBackButton,
         onToggleChange = onToggleChange,
-        onColorRowClick = { type, color ->
-            activeColorPickerTarget = ColorPickerTarget.Standard(type)
-            activeColorPickerInitialColor = color
-        },
-        onCustomEventColorRowClick = { eventKey, color ->
-            activeColorPickerTarget = ColorPickerTarget.CustomEvent(eventKey)
-            activeColorPickerInitialColor = color
-        },
+        onBirthdayColorClick = { showBirthdayColorPicker = true },
         onRequestPermission = {
             permissionLauncher.launch(
                 arrayOf(
@@ -134,30 +106,20 @@ fun CalendarSettingsScreen(
         onNavigateBack = onNavigateBack,
     )
 
-    activeColorPickerTarget?.let { target ->
+    if (showBirthdayColorPicker) {
         val presets = remember { CalendarPresetColors }
         ColorPickerDialog(
-            initialColor = activeColorPickerInitialColor,
+            initialColor = Color(birthdayColor),
             title = stringResource(R.string.calendar_color_picker_title),
-            onDismissRequest = { activeColorPickerTarget = null },
+            onDismissRequest = { showBirthdayColorPicker = false },
             onColorSelected = { selectedColor ->
-                when (target) {
-                    is ColorPickerTarget.Standard -> {
-                        viewModel.onIntent(
-                            CalendarIntent.UpdateCalendarColor(target.type, selectedColor.toArgb())
-                        )
-                    }
-
-                    is ColorPickerTarget.CustomEvent -> {
-                        viewModel.onIntent(
-                            CalendarIntent.UpdateCustomEventCalendarColor(
-                                target.eventKey,
-                                selectedColor.toArgb()
-                            )
-                        )
-                    }
-                }
-                activeColorPickerTarget = null
+                viewModel.onIntent(
+                    CalendarIntent.UpdateCalendarColor(
+                        CalendarSyncRepository.CalendarType.BIRTHDAY,
+                        selectedColor.toArgb(),
+                    )
+                )
+                showBirthdayColorPicker = false
             },
             presets = presets,
         )
@@ -172,17 +134,10 @@ fun CalendarSettingsScreen(
 internal fun CalendarSettingsScreenContent(
     calendarSyncEnabled: Boolean,
     hasPermission: Boolean,
-    otherEventsEnabled: Boolean,
     birthdayColor: Int,
-    anniversaryColor: Int,
-    nameDayColor: Int,
-    anniversaryEnabled: Boolean = otherEventsEnabled,
-    nameDayEnabled: Boolean = otherEventsEnabled,
-    customEventCalendars: List<CustomEventCalendarColorItem> = emptyList(),
     showBackButton: Boolean = true,
     onToggleChange: (Boolean) -> Unit = {},
-    onColorRowClick: (CalendarSyncRepository.CalendarType, Color) -> Unit = { _, _ -> },
-    onCustomEventColorRowClick: (String, Color) -> Unit = { _, _ -> },
+    onBirthdayColorClick: () -> Unit = {},
     onRequestPermission: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
 ) {
@@ -209,51 +164,10 @@ internal fun CalendarSettingsScreenContent(
                     SettingsItem(
                         title = stringResource(R.string.calendar_color_birthdays),
                         leadingContent = { CalendarColorDot(color = Color(birthdayColor)) },
-                        onClick = {
-                            onColorRowClick(
-                                CalendarSyncRepository.CalendarType.BIRTHDAY,
-                                Color(birthdayColor),
-                            )
-                        },
+                        onClick = onBirthdayColorClick,
                     )
-                    FoldingVisibility(visible = otherEventsEnabled && anniversaryEnabled) {
-                        SettingsItem(
-                            title = stringResource(R.string.calendar_color_anniversaries),
-                            leadingContent = { CalendarColorDot(color = Color(anniversaryColor)) },
-                            onClick = {
-                                onColorRowClick(
-                                    CalendarSyncRepository.CalendarType.ANNIVERSARY,
-                                    Color(anniversaryColor),
-                                )
-                            },
-                        )
-                    }
-                    FoldingVisibility(visible = otherEventsEnabled && nameDayEnabled) {
-                        SettingsItem(
-                            title = stringResource(R.string.calendar_color_namedays),
-                            leadingContent = { CalendarColorDot(color = Color(nameDayColor)) },
-                            onClick = {
-                                onColorRowClick(
-                                    CalendarSyncRepository.CalendarType.NAMEDAY,
-                                    Color(nameDayColor),
-                                )
-                            },
-                        )
-                    }
-                    customEventCalendars.forEach { customItem ->
-                        val displayName = customItem.eventKey.toDisplayLabel()
-                        SettingsItem(
-                            title = stringResource(R.string.calendar_color_custom_event, displayName),
-                            leadingContent = { CalendarColorDot(color = Color(customItem.color)) },
-                            onClick = {
-                                onCustomEventColorRowClick(
-                                    customItem.eventKey,
-                                    Color(customItem.color),
-                                )
-                            },
-                        )
-                    }
                 }
+                SettingsFooter(text = stringResource(R.string.calendar_colors_other_events_hint))
             }
         }
 
@@ -288,13 +202,10 @@ private fun CalendarSettingsPreview() {
         CalendarSettingsScreenContent(
             calendarSyncEnabled = true,
             hasPermission = true,
-            otherEventsEnabled = true,
             birthdayColor = 0xFFE91E63.toInt(),
-            anniversaryColor = 0xFF9C27B0.toInt(),
-            nameDayColor = 0xFF2196F3.toInt(),
             showBackButton = true,
             onToggleChange = {},
-            onColorRowClick = { _, _ -> },
+            onBirthdayColorClick = {},
             onRequestPermission = {},
             onNavigateBack = {},
         )

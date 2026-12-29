@@ -33,7 +33,7 @@
   - `CoupleRepositoryImpl.kt`: Verknüpfung verheirateter Ehepartner & Vorschlagsverwaltung.
   - `SettingsRepositoryImpl.kt`: Thread-sichere Mutation von `AppSettings` via `Mutex`.
   - `NotificationRepositoryImpl.kt`, `CalendarSyncRepositoryImpl.kt`, `TimeRepositoryImpl.kt`, `StorageRepositoryImpl.kt`.
-  - Helpers & Data Sources: `RepositoryTransactionHelper`, `GiftIdeaBackupManager`, `BirthdayWidgetUpdater`, `NotificationSchedulerImpl`, `SystemCalendarDataSourceImpl`, `SystemCalendarInfo`, `SystemContactDataSource`.
+  - Helpers & Data Sources: `RepositoryTransactionHelper`, `WidgetUpdaterExtensions`, `GiftIdeaBackupManager`, `BirthdayWidgetUpdater`, `NotificationSchedulerImpl`, `SystemCalendarDataSourceImpl`, `SystemCalendarInfo`, `SystemContactDataSource`.
 - **Mapper & Provider (`data.mapper`, `data.permission`, `data.util`)**:
   - Mapper: `ContactDbMapper`, `AppSettingsMapper`.
   - Berechtigungen: `AndroidPermissionChecker.kt`.
@@ -45,7 +45,7 @@
   - `PermissionChecker`: Plattformunabhängige Berechtigungsprüfung.
   - Modelle: `ContactLabels` (Pseudo-Labels), `CoupleSuggestion`, `GiftIdea`, `EventType` (Enum), `MessengerApp` (Enum).
 - **Use Cases (`domain.usecase`)**:
-  - Kontakte & Filter: `GetContactsUseCase`, `GetAvailableLabelsUseCase`, `GetDetectedOtherEventsUseCase`, `GetCategorizedLabelsUseCase`.
+  - Kontakte & Filter: `GetContactsUseCase`, `GetDetectedOtherEventsUseCase`, `GetCategorizedLabelsUseCase`.
   - Benachrichtigungen: `GetPendingNotificationsUseCase`, `SnoozeNotificationUseCase`, `SyncNotificationSchedulingUseCase`, `MarkNotificationAsDoneUseCase`, `DismissNotificationUseCase`, `CleanupOldNotificationsUseCase`.
   - Paar-Verknüpfungen: `GetCoupleSuggestionUseCase`, `LinkAsCoupleUseCase`, `UnlinkCoupleUseCase`, `IgnoreCoupleSuggestionUseCase`.
   - Geschenkideen: `ExportGiftIdeasUseCase`, `ImportGiftIdeasUseCase`.
@@ -68,18 +68,18 @@
   - Modelle: `ContactUiModel`, `CoupleSuggestionUiModel`, `HomeUiState`, `BirthdayTier` (Enum), `LabelManagementModel`, `SampleData`.
 - **UI Components & Illustrations (`ui.components`, `ui.illustrations`)**:
   - **Bars (`ui.components.bars/`)**: `AppTopHeader` (zentraler Header mit animierter Suchleiste), `GlassPillBar` (`FloatingPillBar`), `GlassBlur` (`LocalBackdropHaze`, `glassFill`).
-  - **Cards (`ui.components.cards/`)**: `GlassCard` (`GlassCardLayout`, `GlassCardScope`, `GlassCardTag`, `GlassCardExpandButton`, `GlassCardLoading`), `ContactCard` (`BirthdayCard`), `InfoCard`, `GlassCardStyle`, `CardBackground`, `CardBorder`, `SelectableCard`, `SwipeableCard`.
+  - **Cards (`ui.components.cards/`)**: `GlassCard` (`GlassCardLayout`, `GlassCardScope`, `GlassCardTag`, `GlassCardExpandButton`, `GlassCardLoading`), `ContactCard` (`BirthdayCard`), `GlassCardStyle`, `CardBackground`, `CardBorder`, `SelectableCard`.
   - **Color Picker (`ui.components.colorpicker/`)**: `ColorPickerDialog` (Portrait- & Landscape-Layout), `ColorPickerCanvas` (`HsvColor`, `SaturationValuePanel`, `HueSlider`), `ColorPresets` (`ColorPresetGrid`, `ColorPresetSwatch`, `PRESET_GRID_COLUMNS`, `PICKER_PRESET_COLUMNS`).
-  - **Layout (`ui.components.layout/`)**: `ResponsiveLayout` (`WindowSizeClass`, `AppResponsiveScaffold`, `AdaptiveContentContainer`, `withSettingsInsets`), `PageScaffold` (`PinnedHeaderPage`, `FloatingBarsLayout`, `PageInsets`), `SharedScrollbar` (`ListScrollbar`, `ScrollToTopButton`).
+  - **Layout (`ui.components.layout/`)**: `ResponsiveLayout` (`WindowSizeClass`, `AppResponsiveScaffold`, `AdaptiveContentContainer`), `PageScaffold` (`PinnedHeaderPage`, `FloatingBarsLayout`, `PageInsets`).
   - **Settings (`ui.components.settings/`)**: Morphe-inspiriertes Material-3-Expressive-System aus `ConnectedShapes` (`ConnectedShapes.Pill`/`.Card`, `CornerRadii`, `rememberPressShape`, `shapedClickable`, `shapedToggleable`), `SegmentedGroup` (`SettingsGroup`, `ListSegment`, `FoldingVisibility`), `SettingsSearch` (`SettingsSearch`, `SettingsSearchState`, `SearchableSetting`, `SettingsSection`, `SettingsColumn`, `SettingsSearchBackHandler`), `OptionTiles` (`OptionGroup`, `SelectionTile`, `ModernIconOptionCard`), `SettingsNotice` (`SettingsNotice`, `SettingsFooter`, `InfoStatBox`, `SettingsEmptyState`), `SettingsRows` (`SurfaceCard`, `SettingsItemCard`, `SectionCard`, `ToggleSwitch`, `SettingsItem`, `SettingsSwitchItem`, `ThemedIcon`, `IconTextRow`, `ForwardChevronIcon`), `SettingsLayout` (`SettingsPageHeader`, `SettingsHeaderActionButton`, `SettingsSubpageScaffold`, `verticalScrollFade`) und `SettingsDetailPane` (`SettingsDetailPane`, `SettingsDetailPlaceholder`).
   - **Basis-Komponenten (`ui.components/`)**: `AppSwitch`, `StepItem`.
   - Native Illustrationen: `WelcomeIllustration`, `ContactsIllustration`, `NotificationsIllustration`, `CalendarIllustration`, `CalendarGuideIllustration`, `ReadyIllustration`.
-- **Theme (`ui.theme`)**: `Theme.kt`, `Color.kt` (inkl. zentraler Glass-Card-, Geburtstags- und Label-Status-Gradients), `ColorPresets.kt`, `Type.kt`, `Shapes.kt`, `Dimensions.kt` (inkl. Glass-Card-Tokens).
+- **Theme (`ui.theme`)**: `Theme.kt`, `Color.kt` (inkl. zentraler Glass-Card-, Geburtstags-, HCT-Event- und Label-Status-Gradients), `ColorPresets.kt`, `Type.kt`, `Shapes.kt`, `Dimensions.kt` (inkl. Glass-Card-Tokens).
 - **Feature Screens (`ui.screens`)** *(Co-located ViewModels, States & Components)*:
   - **Home (`home/`)**: `HomeScreen`, `HomeContent`, `HomeNavKey`, `HomeState`, `HomeActions`, `HomeIntent`, `HomeUiEvent`, `HomeViewModel`.
     - Header (`components/header/`): `HomeHeader` (erbt von `AppTopHeader`), `TitleAction`.
     - Components: `BirthdayList`, `BirthdayItem` (nutzt zentrales `BirthdayCard` aus `ui.components.cards/`), `BirthdayDetailPane`, `GiftIdeaList`, `FastScrollbar`, `ScrollbarBubble`, `ContactActionRow`, `MessengerAppUi`, `ConfettiEffect`, etc.
-  - **Labels (`labels/`)**: `LabelsScreen`, `components/` (`LabelsHeader` [erbt von `AppTopHeader`], `AddLabelDialog`, `AllLabelsCard`, `LabelCard` [expandierbare Glass-Cards mit Statusfärbung rot/grau über `Color.kt`], `SelectionCheckIndicator`, `ContactChip`). Label-Erstellung erfolgt über das Header-Plus-Icon.
+  - **Labels (`labels/`)**: `LabelsScreen`, `components/` (`LabelsHeader` [erbt von `AppTopHeader`], `AddLabelDialog`, `AllLabelsCard`, `LabelCard` [expandierbare Glass-Cards mit Statusfärbung rot/grau über `Color.kt`], `SelectionCheckIndicator`). Label-Erstellung erfolgt über das Header-Plus-Icon.
   - **Onboarding (`onboarding/`)**: `OnboardingScreen`, `OnboardingViewModel`, `OnboardingUiState` & Pages (`WelcomePage`, `ContactsPage`, `NotificationsPage`, `CalendarPage`, `CalendarGuidePage`, `ReadyPage`, `OnboardingFooter`).
   - **Settings (`settings/`)**: `SettingsScreen` (inkl. `SettingsTab`, `PinnedHeaderPage` + Morphing-Suchleiste mit Tiefensuche über Unterseiten & Navigation-3-Split-Pane) & Sub-Features in `subscreens/`:
     - `subscreens/labels/`: `LabelSettingsScreen`, `LabelViewModel`, `LabelUiState`.
@@ -100,8 +100,8 @@
 - `NotificationHelper.kt` & `NotificationTextFormatter.kt`: System-Notification-Manager Wrapper & Textgenerierung.
 
 ## 📁 Utilities (`util` & `ui.util`)
-- `util/`: `AlarmScheduler.kt`, `JsonUtils.kt` (SSOT JSON), `DateUtils.kt`, `StringUtils.kt`, `ContextExtensions.kt`, `IntentExtras.kt`, `IntentParser.kt`, `MessengerUtils.kt`, `WidgetUpdater.kt`, `NotificationScheduler.kt`.
-- `ui.util/`: `ContactActions.kt` (System-Intents & Aktionen), `ColorUtils.kt` (HSV-, HEX-, Darken- & Kontrast-Helfer).
+- `util/`: `AlarmScheduler.kt`, `Clock.kt`, `ContextExtensions.kt` (`findActivity`, `openAppSettings`, `openDefaultCalendarApp`), `JsonUtils.kt` (SSOT JSON), `StringUtils.kt`, `IntentExtras.kt`, `IntentParser.kt`, `MessengerUtils.kt`, `MessengerIntentBuilder.kt` (SSOT für Messenger- & SMS-Intents), `PermissionHelper.kt`.
+- `ui.util/`: `ContactActions.kt` (System-Intents & Aktionen), `ColorUtils.kt` (HSV-, HEX-, Darken- & WCAG-2.1-Kontrast-Helfer).
 
 ## 📁 Widget (`widget`)
 - `BirthdayWidget.kt`, `BirthdayWidgetReceiver.kt`, `BirthdayWidgetWorker.kt`, `WidgetLayoutHelper.kt`: Glance-basierte Home-Screen-Widgets & Layoutberechnungen.
@@ -117,19 +117,19 @@
 
 ### 📁 Lokale JVM Unit-Tests (`app/src/test`)
 - **Infrastructure & Root**: `MainDispatcherRule.kt`, `AppViewModelTest.kt`, `BootReceiverTest.kt`, `app/src/test/resources/robolectric.properties` (Globales SDK=35 Pinning).
-- **Data Layer**: `ContactDaoTest`, `PendingNotificationDaoTest`, `ConvertersTest`, `GiftIdeaConvertersTest`, DB-Mapper-Tests, `RepositoryTransactionHelperTest`, Repository-Tests (`ContactRepositoryImplTest`, `CoupleRepositoryImplTest`, `GiftIdeaRepositoryImplTest`, `NotificationRepositoryImplTest`, `CalendarSyncRepositoryImplTest`, `StorageRepositoryImplTest`, etc.).
-- **Domain Layer**: Tests für Use Cases (`GetContactsUseCaseTest`, `GetPendingNotificationsUseCaseTest`, etc.) und Utilities (`PhoneNumberNormalizerTest`, `NotificationKeyUtilsTest`, `ContactFilterLogicTest`).
+- **Data Layer**: `AppSettingsDaoTest`, `ContactDaoTest`, `ContactUserDataDaoTest`, `LabelConfigDaoTest`, `NotificationRuleDaoTest`, `PendingNotificationDaoTest`, `ConvertersTest`, `GiftIdeaConvertersTest`, DB-Mapper-Tests, `RepositoryTransactionHelperTest`, Repository-Tests (`ContactRepositoryImplTest`, `CoupleRepositoryImplTest`, `GiftIdeaRepositoryImplTest`, `NotificationRepositoryImplTest`, `CalendarSyncRepositoryImplTest`, `StorageRepositoryImplTest`, etc.).
+- **Domain Layer**: Tests für Use Cases (`GetContactsUseCaseTest`, `GetPendingNotificationsUseCaseTest`, etc.) und Utilities (`DateUtilsTest`, `PhoneNumberNormalizerTest`, `NotificationKeyUtilsTest`, `ContactFilterLogicTest`).
 - **Platform & Notification**: `BirthdayAppFunctionServiceTest`, `NotificationAlarmReceiverTest`, `NotificationActionReceiverTest`, `NotificationTextFormatterTest`, `NotificationWorkerTest`, `SnoozeWorkerTest`.
-- **UI & ViewModels**: Feature-co-located ViewModel-Tests (`HomeViewModelTest`, `OnboardingViewModelTest`, `BackupViewModelTest`, `CalendarViewModelTest`, `LabelViewModelTest`, `ThemeViewModelTest`, `SyncViewModelTest`, `StorageSettingsViewModelTest`), Compose-Komponenten- & UI-Util-Tests (`GiftIdeaListTest`, `SearchBarTest`, `FastScrollbarBoundsTest`, `AppTopHeaderTest`, `GlassCardTest`, `SettingsComponentsTest`, `ColorPickerComponentsTest`, `ColorUtilsTest`).
-- **Utilities & Widgets**: `AlarmSchedulerTest`, `IntentParserTest`, `IntentExtrasTest`, `WidgetLayoutHelperTest`, `BirthdayWidgetWorkerTest`.
+- **UI & ViewModels**: Feature-co-located ViewModel-Tests (`HomeViewModelTest`, `OnboardingViewModelTest`, `BackupViewModelTest`, `CalendarViewModelTest`, `LabelViewModelTest`, `ThemeViewModelTest`, `SyncViewModelTest`, `StorageSettingsViewModelTest`), Compose-Komponenten- & UI-Util-Tests (`BirthdayListTest`, `GiftIdeaListTest`, `SearchBarTest`, `FastScrollbarBoundsTest`, `AppTopHeaderTest`, `GlassCardTest`, `SettingsComponentsTest`, `ColorPickerComponentsTest`, `ColorUtilsTest`, `ContactActionsTest`).
+- **Utilities & Widgets**: `AlarmSchedulerTest`, `ContextExtensionsTest`, `IntentParserTest`, `IntentExtrasTest`, `MessengerIntentBuilderTest`, `MessengerUtilsTest`, `WidgetLayoutHelperTest`, `BirthdayWidgetWorkerTest`.
 
 ### 📁 Instrumentierte Integrationstests (`app/src/androidTest`)
-- DB-Migrationstests: `MigrationTest.kt` (V1–V13), `SettingsMigrationTest.kt` (V1–V12).
+- DB-Migrationstests: `MigrationTest.kt` (V1–V13), `SettingsMigrationTest.kt` (V1–V14).
 - Provider & Integration: `NotificationRepositoryTest`, `SystemContactDataSourceTest`, `CalendarSyncRepositoryTest`, `BirthdayItemInteractionTest`.
 
 ### 📸 Screenshot-Tests (`app/src/test/java/.../screenshot/`)
 Roborazzi-basierte Screenshot-Tests (JVM, ohne Emulator).
-- **Testklassen**: `BaseScreenshotTest`, `HomeContentScreenshotTest`, `BirthdayListScreenshotTest`, `BirthdayItemScreenshotTest`, `OnboardingScreenshotTest`, `SettingsOverviewScreenshotTest`, `ThemeSettingsScreenshotTest`, `CalendarSettingsScreenshotTest`, `NotificationSettingsScreenshotTest`, `BackupScreenshotTest`, `LabelSettingsScreenshotTest`, `SyncScreenshotTest`.
+- **Testklassen**: `BaseScreenshotTest`, `HomeContentScreenshotTest`, `BirthdayListScreenshotTest`, `BirthdayItemScreenshotTest`, `LabelsScreenScreenshotTest`, `OnboardingScreenshotTest`, `SettingsOverviewScreenshotTest`, `ThemeSettingsScreenshotTest`, `CalendarSettingsScreenshotTest`, `NotificationSettingsScreenshotTest`, `OtherEventsSettingsScreenshotTest`, `StorageSettingsScreenshotTest`, `BackupScreenshotTest`, `LabelSettingsScreenshotTest`, `SyncScreenshotTest`.
 - **Golden-Images**: `app/src/test/snapshots/images/`
 - **Größen-Matrix**: `phoneSize` (360x640 dp), `phoneTallSize` (360x1000 dp), `tabletSize` (840x640 dp).
 - **Gradle-Tasks**: `./gradlew recordRoborazziDebug`, `./gradlew verifyRoborazziDebug`, `./gradlew compareRoborazziDebug`.

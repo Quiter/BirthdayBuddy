@@ -36,6 +36,8 @@ import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditCalendar
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,6 +74,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.util.lerp
 import androidx.window.core.layout.WindowSizeClass
 import com.heckmannch.birthdaybuddy.R
+import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.GiftIdea
 import com.heckmannch.birthdaybuddy.ui.components.bars.glassFill
 import com.heckmannch.birthdaybuddy.ui.components.cards.CardBorder
@@ -87,6 +90,7 @@ import com.heckmannch.birthdaybuddy.ui.model.BirthdayTier
 import com.heckmannch.birthdaybuddy.ui.model.ContactUiModel
 import com.heckmannch.birthdaybuddy.ui.screens.home.HomeActions
 import com.heckmannch.birthdaybuddy.ui.screens.home.components.actions.ContactActionRow
+import com.heckmannch.birthdaybuddy.ui.screens.home.components.labels.toDisplayLabel
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaContainerSubtle
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaDetailCardBorder
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaDetailInfoIcon
@@ -94,7 +98,8 @@ import com.heckmannch.birthdaybuddy.ui.theme.AlphaDetailInfoLabel
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisLow
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayKidBlue
-import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilver
+import com.heckmannch.birthdaybuddy.ui.theme.birthdaySilverColor
+import com.heckmannch.birthdaybuddy.ui.theme.eventAccentColor
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusExtraLarge
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusLarge
 import com.heckmannch.birthdaybuddy.ui.theme.CornerRadiusSmall
@@ -123,8 +128,8 @@ import com.heckmannch.birthdaybuddy.ui.theme.SpacingNone
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingTiny
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import com.heckmannch.birthdaybuddy.ui.theme.birthdayGoldColor
-import com.heckmannch.birthdaybuddy.util.hasYear
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -148,6 +153,7 @@ private val HeaderBandShape = RoundedCornerShape(
  * @param newlyAddedIdeaId ID of a newly created gift idea to auto-focus, or `null`.
  * @param actions Bundled [HomeActions] callbacks for contact, birthday, and gift interactions.
  * @param onClose Callback invoked when the user dismisses the detail pane.
+ * @param onNewlyAddedIdeaFocused Callback invoked once the newly added gift idea has consumed its focus request.
  * @param modifier Optional [Modifier] applied to the outer container.
  * @param contentPadding Scaffold and system bar insets keeping the pane clear of top/bottom bars.
  */
@@ -158,6 +164,7 @@ fun BirthdayDetailPane(
     actions: HomeActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onNewlyAddedIdeaFocused: (String) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(SpacingNone),
 ) {
     val focusManager = LocalFocusManager.current
@@ -273,6 +280,7 @@ fun BirthdayDetailPane(
                             contact = contact,
                             accentColor = accentColor,
                             newlyAddedIdeaId = newlyAddedIdeaId,
+                            onNewlyAddedIdeaFocused = onNewlyAddedIdeaFocused,
                             actions = actions,
                         ) { focusManager.clearFocus() }
                     }
@@ -284,15 +292,21 @@ fun BirthdayDetailPane(
 
 /**
  * Resolves the accent color for a contact's detail header and card outlines.
+ *
+ * Non-birthday events derive their accent from their user-configured event color via
+ * [eventAccentColor], while birthdays switch to tier-specific colors on the day itself.
  */
 @Composable
 private fun resolveContactAccentColor(contact: ContactUiModel): Color {
+    val eventSeedColorArgb = contact.resolvedEventColorArgb()
+    if (eventSeedColorArgb != null) {
+        return eventAccentColor(Color(eventSeedColorArgb))
+    }
     if (!contact.isToday) return MaterialTheme.colorScheme.primary
     return when (contact.birthdayTier) {
         BirthdayTier.MILESTONE_GOLD -> birthdayGoldColor
-        BirthdayTier.MILESTONE_SILVER -> BirthdaySilver
+        BirthdayTier.MILESTONE_SILVER, BirthdayTier.REGULAR -> birthdaySilverColor
         BirthdayTier.CHILD -> BirthdayKidBlue
-        BirthdayTier.REGULAR -> MaterialTheme.colorScheme.primary
     }
 }
 
@@ -538,7 +552,7 @@ private fun DetailHeaderBand(
                 contactId = contact.contactId,
                 lookupKey = contact.lookupKey,
                 phoneNumber = contact.phoneNumber,
-                hasBirthday = contact.daysUntilNext != null,
+                hasBirthday = contact.birthday != null,
                 onAddBirthday = onOpenDatePicker,
                 actions = actions,
                 isCouple = contact.isCouple,
@@ -549,7 +563,38 @@ private fun DetailHeaderBand(
 }
 
 /**
- * Morphe-style info card containing birthday countdown, upcoming age, and assigned labels.
+ * Resolves the leading icon for an event row in [DetailInfoCard] based on [eventType].
+ */
+private fun resolveEventIcon(eventType: EventType): ImageVector = when (eventType) {
+    EventType.BIRTHDAY -> Icons.Rounded.Cake
+    EventType.ANNIVERSARY -> Icons.Rounded.Favorite
+    EventType.NAME_DAY -> Icons.Rounded.Celebration
+    EventType.CUSTOM -> Icons.Rounded.Event
+}
+
+/**
+ * Resolves the localized event label displayed in [DetailInfoCard] for [contact].
+ */
+@Composable
+private fun resolveEventLabel(contact: ContactUiModel): String = when (contact.eventType) {
+    EventType.BIRTHDAY -> stringResource(R.string.detail_birthday_label)
+    EventType.ANNIVERSARY -> stringResource(R.string.home_filter_anniversary)
+    EventType.NAME_DAY -> stringResource(R.string.home_filter_name_day)
+    EventType.CUSTOM -> {
+        contact.eventKey
+            ?.takeIf { it.isNotBlank() }
+            ?.toDisplayLabel()
+            ?.takeIf { it.isNotBlank() }
+            ?: stringResource(R.string.home_filter_other_event)
+    }
+}
+
+/**
+ * Morphe-style info card containing event countdown, upcoming age or event years, and assigned labels.
+ *
+ * Birthday rows allow opening the birthday date picker via [onEditBirthday], whereas non-birthday
+ * events (`ANNIVERSARY`, `NAME_DAY`, `CUSTOM`) are read-only so tapping them cannot accidentally
+ * overwrite the contact's birthday.
  */
 @Composable
 private fun DetailInfoCard(
@@ -559,9 +604,14 @@ private fun DetailInfoCard(
 ) {
     val cardShape = RoundedCornerShape(CornerRadiusLarge)
     val borderColor = accentColor.copy(alpha = AlphaDetailCardBorder)
+    val isBirthday = contact.eventType == EventType.BIRTHDAY
 
     val countdownText = when {
-        contact.daysUntilNext == null -> stringResource(R.string.item_action_edit_birthday)
+        contact.daysUntilNext == null -> if (isBirthday) {
+            stringResource(R.string.item_action_edit_birthday)
+        } else {
+            contact.dateText
+        }
         contact.isToday -> stringResource(R.string.item_today)
         else -> pluralStringResource(
             R.plurals.item_days_left,
@@ -578,23 +628,27 @@ private fun DetailInfoCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             DetailInfoRow(
-                icon = Icons.Rounded.Cake,
-                label = stringResource(R.string.detail_birthday_label),
+                icon = resolveEventIcon(contact.eventType),
+                label = resolveEventLabel(contact),
                 value = countdownText,
-                valueColor = if (contact.isToday || (contact.daysUntilNext == null)) {
+                valueColor = if (contact.isToday || (isBirthday && contact.daysUntilNext == null)) {
                     accentColor
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
                 valueWeight = if (contact.isToday) FontWeight.SemiBold else FontWeight.Normal,
-                onClick = onEditBirthday,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.EditCalendar,
-                        contentDescription = stringResource(R.string.detail_edit_birthday_desc),
-                        tint = accentColor,
-                        modifier = Modifier.size(IconSizeMedium),
-                    )
+                onClick = if (isBirthday) onEditBirthday else null,
+                trailing = if (isBirthday) {
+                    {
+                        Icon(
+                            imageVector = Icons.Rounded.EditCalendar,
+                            contentDescription = stringResource(R.string.detail_edit_birthday_desc),
+                            tint = accentColor,
+                            modifier = Modifier.size(IconSizeMedium),
+                        )
+                    }
+                } else {
+                    null
                 },
             )
 
@@ -602,11 +656,17 @@ private fun DetailInfoCard(
                 DetailCardDivider()
                 DetailInfoRow(
                     icon = Icons.Rounded.Celebration,
-                    label = stringResource(R.string.detail_age_label),
-                    value = stringResource(R.string.widget_turns_age, contact.nextAge),
+                    label = stringResource(
+                        if (isBirthday) R.string.detail_age_label else R.string.detail_event_years_label,
+                    ),
+                    value = if (isBirthday) {
+                        stringResource(R.string.widget_turns_age, contact.nextAge)
+                    } else {
+                        pluralStringResource(R.plurals.item_event_years, contact.nextAge, contact.nextAge)
+                    },
                     valueColor = accentColor,
                     valueWeight = FontWeight.SemiBold,
-                    onClick = onEditBirthday,
+                    onClick = if (isBirthday) onEditBirthday else null,
                 )
             }
 
@@ -696,6 +756,7 @@ private fun DetailGiftIdeasCard(
     contact: ContactUiModel,
     accentColor: Color,
     newlyAddedIdeaId: String?,
+    onNewlyAddedIdeaFocused: (String) -> Unit,
     actions: HomeActions,
     onClearFocus: () -> Unit,
 ) {
@@ -783,6 +844,7 @@ private fun DetailGiftIdeasCard(
                         onClearFocus()
                     }
                 },
+                onNewlyAddedIdeaFocused = onNewlyAddedIdeaFocused,
             )
         }
     }

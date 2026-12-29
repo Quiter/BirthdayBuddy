@@ -1,16 +1,19 @@
 package com.heckmannch.birthdaybuddy.ui.screens.home
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.heckmannch.birthdaybuddy.di.DefaultDispatcher
+import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.model.Contact
+import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.GiftIdea
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
+import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.TimeRepository
-import com.heckmannch.birthdaybuddy.domain.usecase.GetAvailableLabelsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetContactsUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.GetCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
@@ -26,7 +29,9 @@ import com.heckmannch.birthdaybuddy.ui.model.PendingBirthdayEdit
 import com.heckmannch.birthdaybuddy.ui.screens.home.HomeViewModel.Companion.SEARCH_DEBOUNCE_DURATION
 import com.heckmannch.birthdaybuddy.util.Clock
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -93,10 +98,10 @@ class HomeViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
     private val giftIdeaRepository: GiftIdeaRepository,
     private val coupleRepository: CoupleRepository,
+    private val settingsRepository: SettingsRepository,
     getContactsUseCase: GetContactsUseCase,
     private val contactUiMapper: ContactUiMapper,
     private val coupleSuggestionUiMapper: CoupleSuggestionUiMapper,
-    getAvailableLabelsUseCase: GetAvailableLabelsUseCase,
     getCoupleSuggestionUseCase: GetCoupleSuggestionUseCase,
     private val linkAsCoupleUseCase: LinkAsCoupleUseCase,
     private val unlinkCoupleUseCase: UnlinkCoupleUseCase,
@@ -151,6 +156,8 @@ class HomeViewModel @Inject constructor(
     )
 
     companion object {
+        private const val TAG = "HomeViewModel"
+
         /** Delay applied to search queries to debounce rapid keystrokes before triggering list filtering. */
         private val SEARCH_DEBOUNCE_DURATION = 300.milliseconds
 
@@ -189,7 +196,8 @@ class HomeViewModel @Inject constructor(
         contactRepository.labelsEnabled,
         contactRepository.otherEventsEnabled,
         contactRepository.disabledOtherEventLabels,
-    ) { configs, labelsEnabled, otherEventsEnabled, disabledOtherEventLabels ->
+        contactRepository.showOtherEventsInHomeList,
+    ) { configs, labelsEnabled, otherEventsEnabled, disabledOtherEventLabels, showOtherEventsInHomeList ->
         val ignored = if (!labelsEnabled) emptySet()
         else configs.asSequence()
             .filter { it.isIgnored }
@@ -200,6 +208,7 @@ class HomeViewModel @Inject constructor(
             labelsEnabled = labelsEnabled,
             otherEventsEnabled = otherEventsEnabled,
             disabledOtherEventLabels = disabledOtherEventLabels,
+            showOtherEventsInHomeList = showOtherEventsInHomeList,
         )
     }
         .distinctUntilChanged()
@@ -229,35 +238,77 @@ class HomeViewModel @Inject constructor(
     )
 
     /**
-     * Reactive presentation stream transforming domain contacts into UI-ready [ContactUiModel]s,
-     * computing remaining days, age calculations, relationship states, and visual formatting.
+     * Compact snapshot of user-configured non-birthday event colors observed from [SettingsRepository],
+     * isolated with `distinctUntilChanged` so unrelated settings changes do not trigger remapping.
      */
-    private val uiContacts: Flow<List<ContactUiModel>> = combine(
-        filteredContacts,
+    private data class EventColorSettings(
+        val anniversaryColor: Int = AppSettings.DEFAULT_ANNIVERSARY_CALENDAR_COLOR,
+        val nameDayColor: Int = AppSettings.DEFAULT_NAMEDAY_CALENDAR_COLOR,
+        val customColors: Map<String, Int> = emptyMap(),
+    ) {
+        fun colorForEvent(eventKey: String): Int = when (eventKey) {
+            ContactLabels.LABEL_ANNIVERSARY -> anniversaryColor
+            ContactLabels.LABEL_NAME_DAY -> nameDayColor
+            else -> customColors[eventKey] ?: AppSettings.DEFAULT_CUSTOM_EVENT_CALENDAR_COLOR
+        }
+    }
+
+    private val eventColorSettings: Flow<EventColorSettings> = settingsRepository.settings
+        .map { settings ->
+            EventColorSettings(
+                anniversaryColor = settings.anniversaryCalendarColor,
+                nameDayColor = settings.nameDayCalendarColor,
+                customColors = settings.customEventCalendarColors,
+            )
+        }
+        .distinctUntilChanged()
+        .flowOn(defaultDispatcher)
+
+    private val mappingContext = combine(
         timeRepository.currentDate,
+        timeRepository.currentLocale,
         _userUiState.map { it.selectedLabel }.distinctUntilChanged(),
         labelSettingsState,
-    ) { contacts, today, selectedLabel, settings ->
-        contactUiMapper.mapToUiModels(
-            contacts = contacts,
+        eventColorSettings,
+    ) { today, locale, selectedLabel, settings, eventColors ->
+        MappingContext(
             today = today,
+            locale = locale,
             selectedLabel = selectedLabel,
-            labelsEnabled = settings.labelsEnabled,
-            otherEventsEnabled = settings.otherEventsEnabled,
-            disabledOtherEventLabels = settings.disabledOtherEventLabels,
+            labelSettings = settings,
+            eventColors = eventColors,
         )
     }.flowOn(defaultDispatcher)
 
-    /**
-     * Reactive stream of available label names for filter chip presentation.
-     */
-    private val availableLabels: Flow<List<String>> = getAvailableLabelsUseCase(
-        contacts = contactRepository.allContacts,
-        configs = contactRepository.labelConfigs,
-        otherEventsEnabled = contactRepository.otherEventsEnabled,
-        labelsEnabled = contactRepository.labelsEnabled,
-        disabledOtherEventLabels = contactRepository.disabledOtherEventLabels,
+    private data class MappingContext(
+        val today: java.time.LocalDate,
+        val locale: java.util.Locale,
+        val selectedLabel: String?,
+        val labelSettings: GetContactsUseCase.LabelSettingsState,
+        val eventColors: EventColorSettings,
     )
+
+    /**
+     * Reactive presentation stream transforming domain contacts into UI-ready [ContactUiModel]s,
+     * computing remaining days, age calculations, relationship states, user-configured event colors,
+     * and locale-aware date/month formatting via [TimeRepository.currentLocale].
+     */
+    private val uiContacts: Flow<List<ContactUiModel>> = combine(
+        filteredContacts,
+        mappingContext,
+    ) { contacts, context ->
+        contactUiMapper.mapToUiModels(
+            contacts = contacts,
+            today = context.today,
+            selectedLabel = context.selectedLabel,
+            labelsEnabled = context.labelSettings.labelsEnabled,
+            otherEventsEnabled = context.labelSettings.otherEventsEnabled,
+            disabledOtherEventLabels = context.labelSettings.disabledOtherEventLabels + context.labelSettings.ignoredLabels,
+            showOtherEventsInHomeList = context.labelSettings.showOtherEventsInHomeList,
+            eventColorResolver = context.eventColors::colorForEvent,
+            locale = context.locale,
+        )
+    }.flowOn(defaultDispatcher)
 
     /**
      * Reactive stream providing the top couple merge suggestion banner when applicable.
@@ -270,17 +321,15 @@ class HomeViewModel @Inject constructor(
 
     /**
      * The consolidated read-only [HomeUiState] stream consumed by the UI layer.
-     * Merges contacts list, filter labels, user input state, and active couple suggestions.
+     * Merges contacts list, user input state, and active couple suggestions.
      */
     val uiState: StateFlow<HomeUiState> = combine(
         uiContacts,
-        availableLabels,
         _userUiState,
         coupleSuggestion
-    ) { contacts, labels, userState, suggestion ->
+    ) { contacts, userState, suggestion ->
         HomeUiState(
             contacts = contacts,
-            availableLabels = labels,
             searchQuery = userState.searchQuery,
             isSearchActive = userState.isSearchActive,
             selectedLabel = userState.selectedLabel,
@@ -323,6 +372,23 @@ class HomeViewModel @Inject constructor(
                 }
                 .collect {
                     onIntent(HomeIntent.SyncContacts())
+                }
+        }
+
+        // Clear any active label chip selection when label management is disabled globally
+        viewModelScope.launch {
+            contactRepository.labelsEnabled
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (!enabled) {
+                        _userUiState.update { state ->
+                            if (state.selectedLabel != null) {
+                                state.copy(selectedLabel = null)
+                            } else {
+                                state
+                            }
+                        }
+                    }
                 }
         }
     }
@@ -437,7 +503,7 @@ class HomeViewModel @Inject constructor(
             // Creates a new empty gift idea, emits a one-shot event to trigger UI focus, and persists to repository.
             is HomeIntent.AddGiftIdea -> {
                 val newIdea = GiftIdea(text = "")
-                viewModelScope.launch {
+                launchSafe("add gift idea") {
                     _eventFlow.emit(HomeUiEvent.FocusNewlyAddedIdea(newIdea.id))
                     giftIdeaRepository.addGiftIdea(intent.lookupKey, newIdea)
                 }
@@ -445,7 +511,7 @@ class HomeViewModel @Inject constructor(
 
             // Toggles the checked/purchased status of an existing gift idea item.
             is HomeIntent.ToggleGiftIdea -> {
-                viewModelScope.launch {
+                launchSafe("toggle gift idea") {
                     giftIdeaRepository.toggleGiftIdea(
                         intent.lookupKey,
                         intent.idea,
@@ -456,14 +522,14 @@ class HomeViewModel @Inject constructor(
 
             // Deletes a gift idea item by its unique ID.
             is HomeIntent.DeleteGiftIdea -> {
-                viewModelScope.launch {
+                launchSafe("delete gift idea") {
                     giftIdeaRepository.deleteGiftIdea(intent.lookupKey, intent.ideaId)
                 }
             }
 
             // Updates the description text of an existing gift idea item.
             is HomeIntent.UpdateGiftIdeaText -> {
-                viewModelScope.launch {
+                launchSafe("update gift idea text") {
                     giftIdeaRepository.updateGiftIdeaText(
                         intent.lookupKey,
                         intent.ideaId,
@@ -472,10 +538,20 @@ class HomeViewModel @Inject constructor(
                 }
             }
 
-            // Persists an updated birthday date for a specific contact.
+            // Persists an updated birthday date for a specific contact and notifies the UI on failure.
             is HomeIntent.UpdateBirthday -> {
                 viewModelScope.launch {
-                    contactRepository.updateContactBirthday(intent.contactId, intent.birthday)
+                    val success = try {
+                        contactRepository.updateContactBirthday(intent.contactId, intent.birthday)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to update birthday", e)
+                        false
+                    }
+                    if (!success) {
+                        _eventFlow.emit(HomeUiEvent.ShowBirthdaySaveError)
+                    }
                 }
             }
 
@@ -486,15 +562,17 @@ class HomeViewModel @Inject constructor(
                     val startTime = clock.currentTimeMillis()
                     if (intent.showLoading) {
                         _userUiState.update { it.copy(isSyncing = true) }
-                        coupleRepository.clearIgnoredCouplePairs()
                     }
                     try {
+                        if (intent.showLoading) {
+                            coupleRepository.clearIgnoredCouplePairs()
+                        }
                         contactRepository.syncContacts()
-                    } catch (e: kotlinx.coroutines.CancellationException) {
+                    } catch (e: CancellationException) {
                         // Re-throw CancellationException to ensure proper coroutine cancellation mechanics
                         throw e
                     } catch (e: Exception) {
-                        // Prevent UI freezing/crashing on sync errors; further error handling/logging can be attached here
+                        Log.e(TAG, "Failed to sync contacts", e)
                     } finally {
                         if (intent.showLoading) {
                             val elapsedTime = clock.currentTimeMillis() - startTime
@@ -521,21 +599,21 @@ class HomeViewModel @Inject constructor(
 
             // Merges two independent contacts into a single couple entity.
             is HomeIntent.LinkAsCouple -> {
-                viewModelScope.launch {
+                launchSafe("link couple") {
                     linkAsCoupleUseCase(intent.lookupKey1, intent.lookupKey2)
                 }
             }
 
             // Unlinks a linked couple entity back into two separate individual contacts.
             is HomeIntent.UnlinkCouple -> {
-                viewModelScope.launch {
+                launchSafe("unlink couple") {
                     unlinkCoupleUseCase(intent.lookupKey)
                 }
             }
 
             // Dismisses and ignores a couple pairing suggestion.
             is HomeIntent.IgnoreCoupleSuggestion -> {
-                viewModelScope.launch {
+                launchSafe("ignore couple suggestion") {
                     ignoreCoupleSuggestionUseCase(intent.lookupKey1, intent.lookupKey2)
                 }
             }
@@ -547,7 +625,7 @@ class HomeViewModel @Inject constructor(
 
             // Resolves the contact and safely normalizes leap day (Feb 29) & day bounds before opening the birthday picker dialog.
             is HomeIntent.OpenBirthdayPicker -> {
-                viewModelScope.launch {
+                launchSafe("open birthday picker") {
                     val contact = findContact(intent.contactLookupKey)
                     if (contact != null) {
                         val initialDate = sanitizeBirthdayDate(
@@ -559,6 +637,7 @@ class HomeViewModel @Inject constructor(
                             it.copy(
                                 pendingBirthdayEdit = PendingBirthdayEdit(
                                     contactId = contact.contactId,
+                                    contactName = contact.fullName,
                                     initialDate = initialDate
                                 )
                             )
@@ -570,6 +649,25 @@ class HomeViewModel @Inject constructor(
             // Dismisses the active birthday picker dialog and clears pending edit state.
             is HomeIntent.DismissBirthdayPicker -> {
                 _userUiState.update { it.copy(pendingBirthdayEdit = null) }
+            }
+        }
+    }
+
+    /**
+     * Launches a coroutine in [viewModelScope] that catches non-cancellation exceptions,
+     * logs them with [actionName], and rethrows [CancellationException] to preserve structured concurrency.
+     */
+    private fun launchSafe(
+        actionName: String,
+        block: suspend CoroutineScope.() -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to $actionName", e)
             }
         }
     }

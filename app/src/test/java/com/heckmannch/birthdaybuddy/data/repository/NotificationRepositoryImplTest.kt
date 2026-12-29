@@ -311,16 +311,12 @@ class NotificationRepositoryImplTest {
     }
 
     @Test
-    fun getNextPendingNotificationId_delegatesToDao() = runTest {
-        // Arrange
-        coEvery { pendingNotificationDao.getNextNotificationId() } returns 7
-
+    fun deletePendingNotificationById_delegatesToDao() = runTest {
         // Act
-        val result = repository.getNextPendingNotificationId()
+        repository.deletePendingNotificationById(42)
 
         // Assert
-        assertThat(result).isEqualTo(7)
-        coVerify(exactly = 1) { pendingNotificationDao.getNextNotificationId() }
+        coVerify(exactly = 1) { pendingNotificationDao.deleteById(42) }
     }
 
     @Test
@@ -412,46 +408,6 @@ class NotificationRepositoryImplTest {
         // Assert
         assertThat(result).containsExactly("key1", "anniversary:key2", "nameday:key3")
         coVerify { pendingNotificationDao.getScheduledNotifications(2024, 0) }
-    }
-
-    @Test
-    fun hasNotificationBeenScheduled_delegatesToDaoWithWildcardPattern() = runTest {
-        // Arrange
-        coEvery {
-            pendingNotificationDao.hasNotificationBeenScheduled(
-                2024,
-                1,
-                "%\"key\\_abc\"%"
-            )
-        } returns true
-
-        // Act
-        val result = repository.hasNotificationBeenScheduled(2024, 1, "key_abc")
-
-        // Assert
-        assertThat(result).isTrue()
-        coVerify { pendingNotificationDao.hasNotificationBeenScheduled(2024, 1, "%\"key\\_abc\"%") }
-    }
-
-    @Test
-    fun hasNotificationBeenScheduled_escapesSpecialCharactersInLookupKey() = runTest {
-        // Arrange: lookupKey containing backslash, percent, and underscore
-        val rawLookupKey = "user\\test%key_123"
-        val expectedPattern = "%\"user\\\\test\\%key\\_123\"%"
-        coEvery {
-            pendingNotificationDao.hasNotificationBeenScheduled(
-                2024,
-                0,
-                expectedPattern
-            )
-        } returns true
-
-        // Act
-        val result = repository.hasNotificationBeenScheduled(2024, 0, rawLookupKey)
-
-        // Assert
-        assertThat(result).isTrue()
-        coVerify { pendingNotificationDao.hasNotificationBeenScheduled(2024, 0, expectedPattern) }
     }
 
     @Test

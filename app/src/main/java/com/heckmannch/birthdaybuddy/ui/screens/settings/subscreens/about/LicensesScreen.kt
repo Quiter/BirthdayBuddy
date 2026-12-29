@@ -1,5 +1,6 @@
 ﻿package com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.about
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.heckmannch.birthdaybuddy.R
@@ -39,25 +42,40 @@ import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
 
 /**
  * Metadata for an open-source library used by BirthdayBuddy.
+ *
+ * @property name Display name of the library.
+ * @property author Author or organization maintaining the library.
+ * @property license Short SPDX or common license identifier.
+ * @property descriptionRes Localized string resource describing the library's purpose.
  */
 @Immutable
 data class OpenSourceLibrary(
     val name: String,
     val author: String,
     val license: String,
+    @param:StringRes val descriptionRes: Int,
+)
+
+@Immutable
+private data class ResolvedOpenSourceLibrary(
+    val library: OpenSourceLibrary,
     val description: String,
 )
 
 private val OpenSourceLibraries = listOf(
-    OpenSourceLibrary("Jetpack Compose", "Google", "Apache 2.0", "Modern toolkit for building native Android UI."),
-    OpenSourceLibrary("Material 3", "Google", "Apache 2.0", "Material Design 3 components and theming for Compose."),
-    OpenSourceLibrary("Jetpack Navigation 3", "Google", "Apache 2.0", "Type-safe navigation library for Jetpack Compose."),
-    OpenSourceLibrary("Jetpack Glance", "Google", "Apache 2.0", "Compose-style framework for Android app widgets."),
-    OpenSourceLibrary("Hilt", "Google", "Apache 2.0", "Dependency injection library for Android."),
-    OpenSourceLibrary("Room", "Google", "Apache 2.0", "SQLite object mapping library."),
-    OpenSourceLibrary("Coroutines & KotlinX Serialization", "JetBrains", "Apache 2.0", "Asynchronous programming and JSON serialization."),
-    OpenSourceLibrary("Haze", "Chris Banes", "Apache 2.0", "Glassmorphism and progressive blur effects for Compose."),
-    OpenSourceLibrary("MaterialKolor", "Jordy", "MIT", "Dynamic Material You HCT color scheme generation."),
+    OpenSourceLibrary("Jetpack Compose", "Google", "Apache 2.0", R.string.license_desc_compose),
+    OpenSourceLibrary("Material 3", "Google", "Apache 2.0", R.string.license_desc_material3),
+    OpenSourceLibrary("Jetpack Navigation 3", "Google", "Apache 2.0", R.string.license_desc_navigation3),
+    OpenSourceLibrary("Jetpack Glance", "Google", "Apache 2.0", R.string.license_desc_glance),
+    OpenSourceLibrary("AndroidX WorkManager", "Google", "Apache 2.0", R.string.license_desc_workmanager),
+    OpenSourceLibrary("AndroidX SplashScreen", "Google", "Apache 2.0", R.string.license_desc_splashscreen),
+    OpenSourceLibrary("AndroidX AppFunctions", "Google", "Apache 2.0", R.string.license_desc_appfunctions),
+    OpenSourceLibrary("Hilt", "Google", "Apache 2.0", R.string.license_desc_hilt),
+    OpenSourceLibrary("Room", "Google", "Apache 2.0", R.string.license_desc_room),
+    OpenSourceLibrary("Coroutines & KotlinX Serialization", "JetBrains", "Apache 2.0", R.string.license_desc_kotlinx),
+    OpenSourceLibrary("Coil", "Coil Contributors", "Apache 2.0", R.string.license_desc_coil),
+    OpenSourceLibrary("Haze", "Chris Banes", "Apache 2.0", R.string.license_desc_haze),
+    OpenSourceLibrary("MaterialKolor", "Jordy", "MIT", R.string.license_desc_materialkolor),
 )
 
 /**
@@ -70,18 +88,29 @@ fun LicensesScreen(
 ) {
     val searchState = rememberSettingsSearchState()
     val listState = rememberLazyListState()
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
     SettingsSearchBackHandler(searchState)
 
-    val filteredLibraries = remember(searchState.query) {
+    val resolvedLibraries = remember(resources, configuration) {
+        OpenSourceLibraries.map { lib ->
+            ResolvedOpenSourceLibrary(
+                library = lib,
+                description = resources.getString(lib.descriptionRes),
+            )
+        }
+    }
+
+    val filteredLibraries = remember(searchState.query, resolvedLibraries) {
         val needle = searchState.query.trim()
         if (needle.isEmpty()) {
-            OpenSourceLibraries
+            resolvedLibraries
         } else {
-            OpenSourceLibraries.filter { lib ->
-                lib.name.contains(needle, ignoreCase = true) ||
-                    lib.author.contains(needle, ignoreCase = true) ||
-                    lib.license.contains(needle, ignoreCase = true) ||
-                    lib.description.contains(needle, ignoreCase = true)
+            resolvedLibraries.filter { entry ->
+                entry.library.name.contains(needle, ignoreCase = true) ||
+                    entry.library.author.contains(needle, ignoreCase = true) ||
+                    entry.library.license.contains(needle, ignoreCase = true) ||
+                    entry.description.contains(needle, ignoreCase = true)
             }
         }
     }
@@ -150,12 +179,13 @@ fun LicensesScreen(
                     } else {
                         itemsIndexed(
                             items = filteredLibraries,
-                            key = { _, lib -> lib.name },
-                        ) { index, lib ->
+                            key = { _, entry -> entry.library.name },
+                        ) { index, entry ->
+                            val lib = entry.library
                             SettingsItem(
                                 onClick = null,
                                 title = lib.name,
-                                subtitle = "${lib.author} • ${lib.license}\n${lib.description}",
+                                subtitle = "${lib.author} • ${lib.license}\n${entry.description}",
                                 icon = Icons.Rounded.Description,
                                 segment = ListSegment.of(index, filteredLibraries.size),
                             )

@@ -7,15 +7,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
-import android.provider.Settings
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
-import androidx.core.app.ActivityCompat
 import androidx.core.net.toUri
 import com.heckmannch.birthdaybuddy.domain.model.MessengerApp
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
 import com.heckmannch.birthdaybuddy.domain.util.PhoneNumberNormalizer
+import com.heckmannch.birthdaybuddy.util.MessengerIntentBuilder
 import com.heckmannch.birthdaybuddy.util.findActivity
+import com.heckmannch.birthdaybuddy.util.openAppSettings
+import com.heckmannch.birthdaybuddy.util.shouldShowRationale
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -74,13 +75,14 @@ class ContactActions @Inject constructor(
     }
 
     /**
-     * Öffnet die SMS-App.
+     * Opens the default SMS application addressed to [phoneNumber].
      */
     fun sendSms(phoneNumber: String) {
         try {
-            val normalized = PhoneNumberNormalizer.normalize(phoneNumber, deviceRegionProvider.getCountryIso())
-                .ifEmpty { phoneNumber.trim() }
-            val intent = Intent(Intent.ACTION_SENDTO, "smsto:$normalized".toUri())
+            val intent = MessengerIntentBuilder.buildSmsIntent(
+                phoneNumber = phoneNumber,
+                countryIso = deviceRegionProvider.getCountryIso(),
+            )
             startActivitySafely(intent)
         } catch (_: ActivityNotFoundException) {
             // Expected: no handler installed for this intent
@@ -91,62 +93,32 @@ class ContactActions @Inject constructor(
     }
 
     /**
-     * Öffnet einen Messenger mit der gewählten Nummer.
+     * Opens the requested [MessengerApp] addressed to [phoneNumber].
+     *
+     * Delegates URI/intent creation to [MessengerIntentBuilder]. For [MessengerApp.WHATSAPP], if an
+     * explicitly targeted WhatsApp package fails with [ActivityNotFoundException], retries once
+     * without a package restriction so the universal HTTPS deep link can be resolved by the system.
      */
     fun openMessengerApp(app: MessengerApp, phoneNumber: String) {
         try {
-            val region = deviceRegionProvider.getCountryIso()
-            val cleanNumberWithPlus = PhoneNumberNormalizer.normalize(phoneNumber, region)
-            val digitsOnly = PhoneNumberNormalizer.normalizeToDigitsOnly(phoneNumber, region)
+            val intent = MessengerIntentBuilder.buildMessengerIntent(
+                app = app,
+                phoneNumber = phoneNumber,
+                countryIso = deviceRegionProvider.getCountryIso(),
+                packageManager = context.packageManager,
+            )
 
-            val intent = when (app) {
-                MessengerApp.WHATSAPP -> {
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "https://api.whatsapp.com/send?phone=$digitsOnly".toUri()
-                    )
-                }
-
-                MessengerApp.SIGNAL -> {
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "https://signal.me/#p/$cleanNumberWithPlus".toUri()
-                    ).apply {
-                        setPackage(MessengerApp.SIGNAL.packageName)
+            intent?.let { targetIntent ->
+                try {
+                    startActivitySafely(targetIntent)
+                } catch (e: ActivityNotFoundException) {
+                    if ((app == MessengerApp.WHATSAPP) && (targetIntent.`package` != null)) {
+                        // Fallback to universal HTTPS link without explicit package restriction
+                        startActivitySafely(Intent(targetIntent).setPackage(null))
+                    } else {
+                        throw e
                     }
                 }
-
-                MessengerApp.TELEGRAM -> {
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "tg://resolve?phone=$cleanNumberWithPlus".toUri()
-                    )
-                }
-
-                MessengerApp.SKYPE -> {
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "skype:$cleanNumberWithPlus?chat".toUri()
-                    )
-                }
-
-                MessengerApp.VIBER -> {
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        "viber://keypad?number=$cleanNumberWithPlus".toUri()
-                    )
-                }
-
-                MessengerApp.THREEMA,
-                MessengerApp.GOOGLE_MEET,
-                MessengerApp.MESSENGER,
-                MessengerApp.DISCORD -> {
-                    context.packageManager.getLaunchIntentForPackage(app.packageName)
-                }
-            }
-
-            intent?.let {
-                startActivitySafely(it)
             }
         } catch (_: ActivityNotFoundException) {
             // Expected: no handler installed for this intent
@@ -234,17 +206,7 @@ class ContactActions @Inject constructor(
      * Öffnet die App-Einstellungen (für Berechtigungen).
      */
     fun openAppSettings() {
-        try {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
-            startActivitySafely(intent)
-        } catch (_: ActivityNotFoundException) {
-            // Expected: no handler installed for this intent
-            Log.w(TAG, "Keine Einstellungs-App gefunden.")
-        } catch (e: SecurityException) {
-            Log.e(TAG, "Sicherheitsfehler beim Öffnen der App-Einstellungen.", e)
-        }
+        context.openAppSettings()
     }
 
     /**
@@ -257,10 +219,7 @@ class ContactActions @Inject constructor(
     ) {
         val activity = context.findActivity()
         val shouldShowRationale = activity?.let {
-            ActivityCompat.shouldShowRequestPermissionRationale(
-                it,
-                Manifest.permission.READ_CONTACTS
-            )
+            it.shouldShowRationale(Manifest.permission.READ_CONTACTS)
         } ?: false
 
         if (shouldShowRationale || !hasAttemptedBefore) {

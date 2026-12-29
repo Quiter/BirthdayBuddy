@@ -159,7 +159,6 @@ class HomeContentScreenshotTest : BaseScreenshotTest() {
         setScreenshotContent(windowSizeClass = phoneSize, darkTheme = false) {
             HomeContent(
                 uiState = SampleData.homeUiState.copy(
-                    availableLabels = listOf("Familie", "Freunde", "Arbeit"),
                     selectedLabel = "Familie",
                 ),
                 homeState = rememberHomeState(),

@@ -1,16 +1,22 @@
 package com.heckmannch.birthdaybuddy.data.repository
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.util.Log
 import androidx.glance.appwidget.updateAll
+import androidx.work.ListenableWorker
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import com.google.common.truth.Truth.assertThat
 import com.heckmannch.birthdaybuddy.MainDispatcherRule
 import com.heckmannch.birthdaybuddy.util.AlarmScheduler
 import com.heckmannch.birthdaybuddy.widget.BirthdayWidget
+import com.heckmannch.birthdaybuddy.widget.BirthdayWidgetWorker
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
@@ -44,6 +50,8 @@ class BirthdayWidgetUpdaterTest {
 
     private val context: Context = mockk(relaxed = true)
     private val alarmScheduler: AlarmScheduler = mockk(relaxed = true)
+    private val appWidgetManager: AppWidgetManager = mockk(relaxed = true)
+    private val workManager: WorkManager = mockk(relaxed = true)
 
     private lateinit var updater: BirthdayWidgetUpdater
 
@@ -53,6 +61,13 @@ class BirthdayWidgetUpdaterTest {
         every { Log.d(any(), any()) } returns 0
         every { Log.e(any(), any()) } returns 0
         every { Log.e(any(), any(), any()) } returns 0
+
+        mockkStatic(AppWidgetManager::class)
+        every { AppWidgetManager.getInstance(any()) } returns appWidgetManager
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf(1)
+
+        mockkObject(WorkManager.Companion)
+        every { WorkManager.getInstance(any()) } returns workManager
 
         mockkStatic("androidx.glance.appwidget.GlanceAppWidgetKt")
 
@@ -82,15 +97,33 @@ class BirthdayWidgetUpdaterTest {
     }
 
     @Test
-    fun `updateWidget - generic exception - catches error and logs without rethrowing`() = runTest {
+    fun `updateWidget - generic exception - logs error and rethrows exception`() = runTest {
         coEvery { any<BirthdayWidget>().updateAll(context) } throws RuntimeException("Glance rendering crashed")
 
-        updater.updateWidget()
+        var thrown: RuntimeException? = null
+        try {
+            updater.updateWidget()
+        } catch (e: RuntimeException) {
+            thrown = e
+        }
 
-        // Should not throw, verify exception was caught and logged
+        assertThat(thrown).isNotNull()
+        assertThat(thrown).hasMessageThat().contains("Glance rendering crashed")
         verify(exactly = 1) {
             Log.e("BirthdayWidgetUpdater", "Widget update failed", any<RuntimeException>())
         }
+    }
+
+    @Test
+    fun `updateWidget - failing updateAll causes BirthdayWidgetWorker doWork to return retry`() = runTest {
+        coEvery { any<BirthdayWidget>().updateAll(context) } throws RuntimeException("Glance rendering crashed")
+        val workerParameters: WorkerParameters = mockk(relaxed = true)
+        val worker = BirthdayWidgetWorker(context, workerParameters, updater, alarmScheduler)
+
+        val result = worker.doWork()
+
+        assertThat(result).isEqualTo(ListenableWorker.Result.retry())
+        verify(exactly = 0) { alarmScheduler.scheduleNextWidgetUpdateAlarm() }
     }
 
     @Test
@@ -118,6 +151,17 @@ class BirthdayWidgetUpdaterTest {
         updater.scheduleDailyUpdate()
 
         verify(exactly = 1) { alarmScheduler.scheduleNextWidgetUpdateAlarm() }
+    }
+
+    @Test
+    fun `scheduleDailyUpdate - no placed widgets - cancels alarm and worker without scheduling`() {
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf()
+
+        updater.scheduleDailyUpdate()
+
+        verify(exactly = 1) { alarmScheduler.cancelWidgetUpdateAlarm() }
+        verify(exactly = 1) { workManager.cancelUniqueWork("DailyWidgetUpdateSingle") }
+        verify(exactly = 0) { alarmScheduler.scheduleNextWidgetUpdateAlarm() }
     }
 
     @Test

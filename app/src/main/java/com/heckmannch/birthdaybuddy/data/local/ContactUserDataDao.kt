@@ -3,19 +3,12 @@ package com.heckmannch.birthdaybuddy.data.local
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
-import kotlinx.coroutines.flow.Flow
 
 /**
  * Data Access Object for accessing and modifying custom user data associated with contacts.
  */
 @Dao
 interface ContactUserDataDao {
-    /**
-     * Observes all contact user data entries as a [Flow].
-     */
-    @Query("SELECT * FROM contact_user_data")
-    fun getAllUserData(): Flow<List<ContactUserData>>
-
     /**
      * Retrieves all contact user data entries immediately.
      */

@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             AppNavHost(
                                 backStack = backStack,
+                                labelsEnabled = appSettings.labelsEnabled,
                                 action = pendingAction,
                                 onActionHandled = appViewModel::consumeAction
                             )

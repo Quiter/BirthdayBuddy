@@ -17,32 +17,33 @@ package com.heckmannch.birthdaybuddy.platform.appfunctions
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.appfunctions.AppFunctionDeclaration
 import androidx.appfunctions.AppFunctionInvalidArgumentException
+import androidx.appfunctions.AppFunctionPermissionRequiredException
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
-import androidx.core.net.toUri
 import com.heckmannch.birthdaybuddy.MainActivity
 import com.heckmannch.birthdaybuddy.di.IoDispatcher
 import com.heckmannch.birthdaybuddy.domain.model.Contact
+import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.util.ContactFilterLogic
 import com.heckmannch.birthdaybuddy.domain.util.DeviceRegionProvider
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
-import com.heckmannch.birthdaybuddy.domain.util.PhoneNumberNormalizer
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.safeDaysUntilNext
+import com.heckmannch.birthdaybuddy.domain.util.safeNextAge
 import com.heckmannch.birthdaybuddy.platform.appfunctions.model.ContactBirthday
 import com.heckmannch.birthdaybuddy.platform.appfunctions.model.UpcomingBirthday
 import com.heckmannch.birthdaybuddy.util.Clock
 import com.heckmannch.birthdaybuddy.util.IntentExtras
-import com.heckmannch.birthdaybuddy.util.hasYear
-import com.heckmannch.birthdaybuddy.util.safeDaysUntilNext
-import com.heckmannch.birthdaybuddy.util.safeNextAge
+import com.heckmannch.birthdaybuddy.util.IntentParser
+import com.heckmannch.birthdaybuddy.util.MessengerIntentBuilder
+import com.heckmannch.birthdaybuddy.util.isPackageInstalled as isAppPackageInstalled
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -50,6 +51,7 @@ import kotlinx.coroutines.withContext
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.Month
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -96,11 +98,32 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
     @Inject
     internal lateinit var clock: Clock
 
+    @Inject
+    internal lateinit var permissionChecker: PermissionChecker
+
+    /**
+     * Ensures that `READ_CONTACTS` permission is currently granted before executing an
+     * addressing or edit action.
+     *
+     * @throws AppFunctionPermissionRequiredException if contacts permission is not granted.
+     */
+    private fun requireContactsPermission() {
+        if (!permissionChecker.hasContactsPermission()) {
+            throw AppFunctionPermissionRequiredException(
+                errorMessage = "Contacts permission (READ_CONTACTS) is required to access contacts.",
+            )
+        }
+    }
+
     /**
      * Returns all cached contacts excluding those assigned to ignored labels when label filtering
      * is enabled in [SettingsRepository].
+     *
+     * Returns an empty list immediately when [PermissionChecker.hasContactsPermission] is `false`
+     * so cached contacts can never be leaked to AI agents after permission revocation.
      */
     private suspend fun getVisibleContacts(): List<Contact> {
+        if (!permissionChecker.hasContactsPermission()) return emptyList()
         val contacts = contactRepository.getAllContactsImmediate()
         val settings = settingsRepository.getSettingsImmediate()
         if (!settings.labelsEnabled) return contacts
@@ -126,7 +149,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      * @param withinDays Number of days to look ahead (inclusive). Clamped to 1–365.
      *   Defaults to 30.
      * @return A list of [UpcomingBirthday] objects sorted by `daysUntil` ascending,
-     *   or an empty list if no birthdays fall within the window.
+     *   or an empty list if no birthdays fall within the window or contacts permission is not granted.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
     suspend fun getUpcomingBirthdays(withinDays: Int = 30): List<UpcomingBirthday> =
@@ -164,8 +187,8 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      *
      * @param contactName Full or partial name of the contact to search for. Must not be blank.
      * @return A [ContactBirthday] for the first matching contact, or null if no contact was
-     *   found. The birthday fields (`birthdayMonth`, `birthdayDay`, etc.) are null if the
-     *   matched contact has no birthday stored.
+     *   found or contacts permission is not granted. The birthday fields (`birthdayMonth`,
+     *   `birthdayDay`, etc.) are null if the matched contact has no birthday stored.
      * @throws AppFunctionInvalidArgumentException if `contactName` is blank.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
@@ -211,6 +234,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      *   `"whatsapp"`, `"signal"`, `"telegram"`, `"sms"`. This parameter is required.
      * @return A [PendingIntent] that launches the specified messaging app addressed to the
      *   contact's phone number.
+     * @throws AppFunctionPermissionRequiredException if the app does not have contacts permission.
      * @throws AppFunctionInvalidArgumentException if `contactId` does not match any
      *   stored contact, the contact has no phone number, or `app` is not a recognised value.
      */
@@ -219,6 +243,8 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
         contactId: String,
         app: String,
     ): PendingIntent = withContext(ioDispatcher) {
+        requireContactsPermission()
+
         val contact = getVisibleContacts()
             .find { it.lookupKey == contactId }
             ?: throw AppFunctionInvalidArgumentException(
@@ -243,42 +269,37 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
     }
 
     /**
-     * Erstellt den Basis-Intent für den Versand einer Geburtstagsnachricht an die angegebene
-     * Rufnummer über die ausgewählte Messenger-App.
+     * Builds the messaging [Intent] for [phone] using [MessengerIntentBuilder] so AppFunctions and
+     * in-app `ContactActions` produce identical, properly URI-encoded deep links.
      *
-     * Für WhatsApp wird dynamisch geprüft, ob das Standard-Paket (`com.whatsapp`) oder
-     * WhatsApp Business (`com.whatsapp.w4b`) installiert ist. Falls eines installiert ist, wird
-     * dieses explizit gesetzt. Andernfalls wird auf die universelle `https://wa.me/{phoneNumber}`
-     * URI ohne Paket-Einschränkung zurückgegriffen (Web/App-Chooser).
+     * For WhatsApp, dynamically resolves whether standard WhatsApp (`com.whatsapp`) or WhatsApp
+     * Business (`com.whatsapp.w4b`) is installed and scopes the intent accordingly; otherwise falls
+     * back to the universal HTTPS link without a package restriction.
      */
     @VisibleForTesting
     internal fun buildSendBirthdayMessageIntent(app: String, phone: String): Intent {
         val region = deviceRegionProvider.getCountryIso()
-        return when (app.lowercase()) {
-            "whatsapp" -> Intent(Intent.ACTION_VIEW).apply {
-                val digitsOnly = PhoneNumberNormalizer.normalizeToDigitsOnly(phone, defaultCountryIso = region)
-                data = "https://wa.me/$digitsOnly".toUri()
-                resolveWhatsAppPackage()?.let { packageName ->
-                    setPackage(packageName)
-                }
-            }
+        return when (app.lowercase(Locale.ROOT)) {
+            "whatsapp" -> MessengerIntentBuilder.buildWhatsAppIntent(
+                phoneNumber = phone,
+                countryIso = region,
+                targetPackage = resolveWhatsAppPackage(),
+            )
 
-            "signal" -> Intent(Intent.ACTION_VIEW).apply {
-                val normalized = PhoneNumberNormalizer.normalize(phone, defaultCountryIso = region)
-                data = "sgnl://send?phone=${Uri.encode(normalized)}".toUri()
-            }
+            "signal" -> MessengerIntentBuilder.buildSignalIntent(
+                phoneNumber = phone,
+                countryIso = region,
+            )
 
-            "telegram" -> Intent(Intent.ACTION_VIEW).apply {
-                val normalized = PhoneNumberNormalizer.normalize(phone, defaultCountryIso = region)
-                data = "tg://msg?to=${Uri.encode(normalized)}".toUri()
-            }
+            "telegram" -> MessengerIntentBuilder.buildTelegramIntent(
+                phoneNumber = phone,
+                countryIso = region,
+            )
 
-            "sms" -> {
-                val normalized = PhoneNumberNormalizer.normalize(phone, defaultCountryIso = region)
-                Intent(Intent.ACTION_SENDTO).apply {
-                    data = "smsto:$normalized".toUri()
-                }
-            }
+            "sms" -> MessengerIntentBuilder.buildSmsIntent(
+                phoneNumber = phone,
+                countryIso = region,
+            )
 
             else -> throw AppFunctionInvalidArgumentException(
                 errorMessage = "Unsupported app '$app'. Valid values: whatsapp, signal, telegram, sms.",
@@ -287,15 +308,13 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
     }
 
     /**
-     * Ermittelt das installierte WhatsApp-Paket (`com.whatsapp` oder `com.whatsapp.w4b`).
-     * Gibt null zurück, wenn keines der beiden Pakete über den [PackageManager] gefunden werden kann.
+     * Resolves the installed WhatsApp package (`com.whatsapp` or `com.whatsapp.w4b`).
+     * Returns `null` if neither package is found via [PackageManager].
      */
     @VisibleForTesting
     internal open fun resolveWhatsAppPackage(): String? {
         val pm = runCatching { packageManager }.getOrNull() ?: return null
-        return WHATSAPP_PACKAGES.firstOrNull { pkg ->
-            isPackageInstalled(pm, pkg)
-        }
+        return MessengerIntentBuilder.resolveWhatsAppPackage(pm, ::isPackageInstalled)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -314,10 +333,11 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
      * `getContactBirthday` before calling this function.
      *
      * @param contactId Unique contact lookup key obtained from a prior call.
-     * @param year Four-digit birth year, or null to leave the year unset.
+     * @param year Birth year (1900 to current year), or null to leave the year unset.
      * @param month Month of the birthday (1 = January, 12 = December). Must be in 1–12.
      * @param day Day of the birthday (1–31). Must be a valid day for the given month.
      * @return A [PendingIntent] that opens the contact's edit screen inside BirthdayBuddy.
+     * @throws AppFunctionPermissionRequiredException if the app does not have contacts permission.
      * @throws AppFunctionInvalidArgumentException if the contact is not found or
      *   the date values are out of range.
      */
@@ -328,6 +348,15 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
         month: Int,
         day: Int,
     ): PendingIntent = withContext(ioDispatcher) {
+        requireContactsPermission()
+
+        val currentYear = clock.nowLocalDate().year
+        if (year != null && year !in MIN_BIRTH_YEAR..currentYear) {
+            throw AppFunctionInvalidArgumentException(
+                errorMessage = "Invalid year $year: must be between $MIN_BIRTH_YEAR and $currentYear",
+            )
+        }
+
         val parsedMonth = try {
             Month.of(month)
         } catch (e: DateTimeException) {
@@ -354,8 +383,14 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
                         "Obtain a valid contactId from getUpcomingBirthdays or getContactBirthday.",
             )
 
-        // Deep-link into MainActivity with the contact's ID so the edit screen opens.
-        // MainActivity resolves APPFN_CONTACT_ID and APPFN_BIRTHDAY_* to pre-fill the picker.
+        // Deep-link into MainActivity with the contact's ID and a single-use launch token so
+        // IntentParser authenticates this PendingIntent and rejects external spoofed intents.
+        val launchToken = IntentParser.issueAppFunctionToken(
+            contactId = contactId,
+            year = year,
+            month = month,
+            day = day,
+        )
         val intent = Intent(this@BirthdayAppFunctionService, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -364,6 +399,7 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
             putExtra(IntentExtras.APPFN_BIRTHDAY_YEAR, year ?: NO_YEAR_MARKER)
             putExtra(IntentExtras.APPFN_BIRTHDAY_MONTH, month)
             putExtra(IntentExtras.APPFN_BIRTHDAY_DAY, day)
+            putExtra(IntentExtras.APPFN_LAUNCH_TOKEN, launchToken)
         }
 
         PendingIntent.getActivity(
@@ -375,32 +411,23 @@ abstract class BirthdayAppFunctionService : AppFunctionService() {
     }
 
     /**
-     * Prüft, ob ein Paket auf dem Gerät installiert ist.
-     * Nutzt die typsichere [PackageManager.PackageInfoFlags]-API.
+     * Checks whether [packageName] is installed on the device.
+     * Delegates to the shared API-level-safe helper in `MessengerUtils`.
      */
     @VisibleForTesting
-    internal open fun isPackageInstalled(pm: PackageManager, packageName: String): Boolean {
-        return try {
-            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
-            true
-        } catch (_: PackageManager.NameNotFoundException) {
-            false
-        } catch (e: Exception) {
-            Log.w(TAG, "Unerwarteter Fehler beim Prüfen der Paket-Installation: $packageName", e)
-            false
-        }
-    }
+    internal open fun isPackageInstalled(pm: PackageManager, packageName: String): Boolean =
+        isAppPackageInstalled(pm, packageName)
 
     companion object {
-        private const val TAG = "BirthdayAppFunctionService"
+        /**
+         * Earliest supported birth year matching the in-app birthday picker wheel range.
+         */
+        internal const val MIN_BIRTH_YEAR: Int = 1900
 
         /**
-         * Unterstützte WhatsApp-Paketnamen in Prioritätsreihenfolge:
-         * Standard WhatsApp (`com.whatsapp`), gefolgt von WhatsApp Business (`com.whatsapp.w4b`).
+         * Supported WhatsApp package names in priority order:
+         * standard WhatsApp (`com.whatsapp`), followed by WhatsApp Business (`com.whatsapp.w4b`).
          */
-        val WHATSAPP_PACKAGES = listOf(
-            "com.whatsapp",
-            "com.whatsapp.w4b",
-        )
+        val WHATSAPP_PACKAGES: List<String> = MessengerIntentBuilder.WHATSAPP_PACKAGES
     }
 }

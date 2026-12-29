@@ -49,6 +49,8 @@ class NotificationActionReceiver internal constructor(
         fun snoozeNotificationUseCase(): SnoozeNotificationUseCase
 
         fun reshowNotificationUseCase(): ReshowNotificationUseCase
+
+        fun notificationHelper(): NotificationHelper
     }
 
     override fun onReceive(context: Context?, intent: Intent?) {
@@ -80,9 +82,10 @@ class NotificationActionReceiver internal constructor(
 
         when (action) {
             NotificationActions.ACTION_SNOOZE -> {
-                // 1. Aktuelle Benachrichtigung schließen
+                // 1. Aktuelle Benachrichtigung schließen und Gruppen-Zusammenfassung aktualisieren
                 val notificationManager = context.getSystemService<NotificationManager>()
                 notificationManager?.cancel(notificationId)
+                entryPoint.notificationHelper().syncGroupSummaryAfterCancel(notificationId)
 
                 // 2. Erneute Erinnerung in 2 Stunden planen (via Use Case)
                 try {
@@ -97,9 +100,10 @@ class NotificationActionReceiver internal constructor(
             }
 
             NotificationActions.ACTION_DONE -> {
-                // 1. Dismiss the current notification
+                // 1. Dismiss the current notification and keep the group summary in sync
                 val notificationManager = context.getSystemService<NotificationManager>()
                 notificationManager?.cancel(notificationId)
+                entryPoint.notificationHelper().syncGroupSummaryAfterCancel(notificationId)
 
                 // 2. Mark as done using goAsync() to prevent process termination before database write completes
                 if (pendingId != -1) {

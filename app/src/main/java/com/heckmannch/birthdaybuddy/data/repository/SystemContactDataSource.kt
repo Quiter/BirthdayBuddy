@@ -9,7 +9,7 @@ import com.heckmannch.birthdaybuddy.di.IoDispatcher
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.util.NO_YEAR_MARKER
-import com.heckmannch.birthdaybuddy.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,18 +37,31 @@ class SystemContactDataSource @Inject constructor(
     companion object {
         private const val TAG = "SystemContactDataSource"
 
-        val redundantLabels = setOf(
-            "my contacts",
-            "contacts",
-            "all contacts",
-            "ich",
-            "me",
-            "starred in android",
-            "starred",
-            "favorites",
-            "favoriten"
+        val redundantLabels: Set<String> = ContactLabels.REDUNDANT_LABELS
+
+        /**
+         * Known messenger/VoIP sync-adapter account types whose raw contacts are managed by
+         * external apps and should not be used as targets when inserting birthday events.
+         */
+        private val READ_ONLY_MESSENGER_ACCOUNT_TYPES = setOf(
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "org.thoughtcrime.securesms",
+            "org.telegram.messenger",
+            "com.facebook.orca",
+            "com.skype.raider",
+            "com.google.android.apps.tachyon",
+            "com.viber.voip",
+            "ch.threema.app",
+            "com.discord",
         )
     }
+
+    private data class RawContactCandidate(
+        val id: Long,
+        val accountType: String?,
+        val isReadOnly: Boolean,
+    )
 
     /**
      * System-Gruppen, die nicht dazu führen sollen, dass die Label-Bar angezeigt wird.
@@ -137,17 +150,29 @@ class SystemContactDataSource @Inject constructor(
             }
         }
 
+    /**
+     * Resolves a writable raw contact ID for the given [contactId].
+     *
+     * Filters out deleted raw contacts, raw contacts explicitly marked with
+     * `ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY`, and known read-only messenger
+     * sync-adapter account types. Returns `null` if no writable raw contact exists so that
+     * callers never fall back to writing into a read-only raw contact.
+     *
+     * @param contactId The aggregated system contact ID.
+     * @return The ID of the first writable raw contact, or `null` if none is writable.
+     */
     private fun getRawContactId(contactId: String): Long? {
         val projection = arrayOf(
             ContactsContract.RawContacts._ID,
             ContactsContract.RawContacts.ACCOUNT_TYPE,
-            ContactsContract.RawContacts.DELETED
+            ContactsContract.RawContacts.DELETED,
+            ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY,
         )
         val selection =
             "${ContactsContract.RawContacts.CONTACT_ID} = ? AND ${ContactsContract.RawContacts.DELETED} = 0"
         val selectionArgs = arrayOf(contactId)
 
-        val rawContacts = mutableListOf<Pair<Long, String?>>()
+        val rawContacts = mutableListOf<RawContactCandidate>()
 
         try {
             context.contentResolver.query(
@@ -159,36 +184,39 @@ class SystemContactDataSource @Inject constructor(
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndex(ContactsContract.RawContacts._ID)
                 val typeIdx = cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_TYPE)
+                val readOnlyIdx =
+                    cursor.getColumnIndex(ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY)
 
                 if (idIdx != -1 && typeIdx != -1) {
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(idIdx)
                         val accountType = cursor.getString(typeIdx)
-                        rawContacts.add(Pair(id, accountType))
+                        val isReadOnly = readOnlyIdx != -1 && cursor.getInt(readOnlyIdx) != 0
+                        rawContacts.add(
+                            RawContactCandidate(
+                                id = id,
+                                accountType = accountType,
+                                isReadOnly = isReadOnly,
+                            )
+                        )
                     }
                 }
             }
         } catch (e: Exception) {
-            Log.e("SystemContactDataSource", "Error querying raw contacts", e)
+            Log.e(TAG, "Error querying raw contacts", e)
         }
 
         if (rawContacts.isEmpty()) return null
 
-        val readOnlyApps = setOf(
-            "com.whatsapp",
-            "org.thoughtcrime.securesms",
-            "org.telegram.messenger",
-            "com.facebook.messenger",
-            "com.skype.raider",
-            "com.google.android.apps.tachyon",
-            "com.viber.voip"
-        )
+        val writableRawContacts = rawContacts.filterNot { it.isReadOnly }
+        if (writableRawContacts.isEmpty()) return null
 
-        val bestContact = rawContacts.firstOrNull { (_, type) ->
-            type == null || !readOnlyApps.contains(type.lowercase())
-        } ?: rawContacts.firstOrNull()
+        val bestContact = writableRawContacts.firstOrNull { candidate ->
+            candidate.accountType == null ||
+                candidate.accountType.lowercase(Locale.ROOT) !in READ_ONLY_MESSENGER_ACCOUNT_TYPES
+        }
 
-        return bestContact?.first
+        return bestContact?.id
     }
 
     suspend fun fetchContactGroups(): Map<Long, GroupInfo> = withContext(ioDispatcher) {
@@ -213,7 +241,7 @@ class SystemContactDataSource @Inject constructor(
                 val title = cursor.getString(titleIdx)
 
                 if (!title.isNullOrBlank()) {
-                    val isSystem = when (title.lowercase()) {
+                    val isSystem = when (title.lowercase(Locale.ROOT)) {
                         in pureSystemGroups -> true
                         else -> false
                     }
@@ -250,13 +278,21 @@ class SystemContactDataSource @Inject constructor(
                 val photoIdx = cursor.getColumnIndex(ContactsContract.Contacts.PHOTO_THUMBNAIL_URI)
                 val starredIdx = cursor.getColumnIndex(ContactsContract.Contacts.STARRED)
 
-                if (idIdx != -1) {
+                if (idIdx != -1 && lookupIdx != -1) {
                     while (cursor.moveToNext()) {
                         val contactId = cursor.getString(idIdx) ?: continue
+                        val lookupKey = cursor.getString(lookupIdx)
+                        if (lookupKey.isNullOrBlank()) {
+                            Log.w(
+                                TAG,
+                                "Skipping contact with empty or blank lookupKey (contactId=$contactId)"
+                            )
+                            continue
+                        }
                         val isStarred = starredIdx != -1 && cursor.getInt(starredIdx) == 1
                         contactsMap[contactId] = Contact(
                             contactId = contactId,
-                            lookupKey = if (lookupIdx != -1) cursor.getString(lookupIdx).orEmpty() else "",
+                            lookupKey = lookupKey,
                             fullName = (if (nameIdx != -1) cursor.getString(nameIdx) else null)
                                 ?: context.getString(R.string.contact_unknown),
                             birthday = null,
@@ -264,6 +300,8 @@ class SystemContactDataSource @Inject constructor(
                             isFavorite = isStarred,
                         )
                     }
+                } else if (idIdx != -1) {
+                    Log.w(TAG, "LOOKUP_KEY column missing in contacts cursor; skipping contacts")
                 }
             }
 
@@ -299,7 +337,7 @@ class SystemContactDataSource @Inject constructor(
                     val date = parseDate(dateStr) ?: continue
                     val type = cursor.getInt(typeIdx)
                     val rawLabel = cursor.getString(labelIdx)?.trim()
-                    val normalizedLabel = rawLabel?.lowercase()
+                    val normalizedLabel = rawLabel?.lowercase(Locale.ROOT)
 
                     contactsMap[contactId]?.let { contact ->
                         when {

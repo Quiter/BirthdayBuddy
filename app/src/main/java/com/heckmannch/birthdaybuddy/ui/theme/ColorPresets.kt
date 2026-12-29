@@ -3,14 +3,17 @@ package com.heckmannch.birthdaybuddy.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Predefined color presets for the calendar event color picker.
+ * Predefined color presets for the event and calendar color picker.
  * Ordered by visual harmony: warm → cool → neutral.
  */
 val CalendarPresetColors: List<Color> = listOf(
-    Color(0xFFE91E63), // Pink
+    Color(0xFFD81B60), // Rose Red (Default Anniversary)
+    Color(0xFFE91E63), // Pink (Default Birthday Calendar)
     Color(0xFF9C27B0), // Purple
-    Color(0xFF2196F3), // Blue
+    Color(0xFF457B9D), // Slate Blue (Default Name Day)
+    Color(0xFF2196F3), // Blue (Default Custom Event)
     Color(0xFF00BCD4), // Cyan
+    Color(0xFF4CAF50), // Green
     Color(0xFFFFC107), // Amber
     Color(0xFFFF9800), // Orange
     Color(0xFF795548), // Brown

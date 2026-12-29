@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
  *
  * @param backStack Der gemeinsame Back-Stack, der von der Activity gehalten wird.
  * @param modifier Der [Modifier], der auf das NavDisplay angewendet werden soll.
+ * @param labelsEnabled Ob das Label-Management aktiviert ist; bei `false` wird der Labels-Tab
+ *                      samt Pager-Seite ausgeblendet.
  * @param action Die aktuelle [AppAction] für Deep-Links und Steuerungs-Aktionen.
  * @param onActionHandled Callback zur Quittierung und Bereinigung verarbeiteter Aktionen.
  */
@@ -58,6 +60,7 @@ import kotlinx.coroutines.launch
 fun AppNavHost(
     backStack: MutableList<NavKey>,
     modifier: Modifier = Modifier,
+    labelsEnabled: Boolean = true,
     action: AppAction? = null,
     onActionHandled: () -> Unit = {},
 ) {
@@ -110,10 +113,13 @@ fun AppNavHost(
                     homeViewModel.onIntent(HomeIntent.AppResumed)
                 }
 
+                val visiblePages = remember(labelsEnabled) {
+                    MainPage.visiblePages(labelsEnabled)
+                }
                 val pagerState = rememberPagerState(
-                    initialPage = MainPage.HOME.ordinal
+                    initialPage = visiblePages.indexOf(MainPage.HOME)
                 ) {
-                    MainPage.entries.size
+                    visiblePages.size
                 }
 
                 // Aktionen für den Home-Screen verarbeiten (z.B. Widget / App Shortcuts / AppFunctions)
@@ -122,8 +128,9 @@ fun AppNavHost(
                     handleHomeAppAction(
                         action = action,
                         ensureHomePage = {
-                            if (pagerState.currentPage != MainPage.HOME.ordinal) {
-                                pagerState.animateScrollToPage(MainPage.HOME.ordinal)
+                            val homeIndex = visiblePages.indexOf(MainPage.HOME)
+                            if (homeIndex != -1 && pagerState.currentPage != homeIndex) {
+                                pagerState.animateScrollToPage(homeIndex)
                             }
                         },
                         onIntent = homeViewModel::onIntent,
@@ -136,14 +143,14 @@ fun AppNavHost(
                 val contactActions = remember(context) {
                     com.heckmannch.birthdaybuddy.ui.util.ContactActions(context)
                 }
-                val labelActions = remember(homeViewModel, contactActions, scope, pagerState) {
+                val labelActions = remember(homeViewModel, contactActions, scope, pagerState, visiblePages) {
                     com.heckmannch.birthdaybuddy.ui.screens.home.HomeActions(
                         onSearchQueryChange = { homeViewModel.onIntent(HomeIntent.SearchQueryChanged(it)) },
                         onToggleSearch = { homeViewModel.onIntent(HomeIntent.SetSearchActive(it)) },
                         onLabelSelected = { homeViewModel.onIntent(HomeIntent.LabelSelected(it)) },
                         onClearSearch = { homeViewModel.onIntent(HomeIntent.SearchQueryChanged("")) },
                         onNavigateToSettings = {
-                            scope.launch { pagerState.turnTo(MainPage.SETTINGS) }
+                            scope.launch { pagerState.turnTo(MainPage.SETTINGS, visiblePages) }
                         },
                         onAddContact = contactActions::addContact,
                         onRequestPermission = {},
@@ -182,9 +189,11 @@ fun AppNavHost(
 
                 MainPagerScaffold(
                     pagerState = pagerState,
+                    pages = visiblePages,
                     navigationCovered = {
-                        (pagerState.currentPage == MainPage.HOME.ordinal && isHomeDetailOpen) ||
-                            (pagerState.currentPage == MainPage.SETTINGS.ordinal && isSettingsSubscreenOpen)
+                        val activePage = visiblePages.getOrNull(pagerState.currentPage)
+                        (activePage == MainPage.HOME && isHomeDetailOpen) ||
+                            (activePage == MainPage.SETTINGS && isSettingsSubscreenOpen)
                     },
                 ) { page, bottomBarHeight ->
                     when (page) {
@@ -202,7 +211,7 @@ fun AppNavHost(
                                 onIntent = homeViewModel::onIntent,
                                 eventFlow = homeViewModel.eventFlow,
                                 onNavigateToSettings = {
-                                    scope.launch { pagerState.turnTo(MainPage.SETTINGS) }
+                                    scope.launch { pagerState.turnTo(MainPage.SETTINGS, visiblePages) }
                                 },
                                 bottomBarHeight = bottomBarHeight,
                                 onDetailOpenChanged = { isHomeDetailOpen = it },
@@ -213,7 +222,7 @@ fun AppNavHost(
                             SettingsScreen(
                                 initialTab = null,
                                 onNavigateBack = {
-                                    scope.launch { pagerState.turnTo(MainPage.HOME) }
+                                    scope.launch { pagerState.turnTo(MainPage.HOME, visiblePages) }
                                 },
                                 showBackButton = false,
                                 bottomBarHeight = if (isSettingsSubscreenOpen) 0.dp else bottomBarHeight,

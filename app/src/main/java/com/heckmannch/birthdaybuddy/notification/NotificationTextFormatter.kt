@@ -5,9 +5,9 @@ import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.domain.model.Contact
 import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.domain.model.EventType
-import com.heckmannch.birthdaybuddy.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
+import com.heckmannch.birthdaybuddy.domain.util.safeNextAge
 import com.heckmannch.birthdaybuddy.util.mergeNames
-import com.heckmannch.birthdaybuddy.util.safeNextAge
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
@@ -174,7 +174,12 @@ class NotificationTextFormatter @Inject constructor(
 
         return when (daysBefore) {
             0 -> if (hasYear) {
-                context.getString(R.string.notif_title_today_anniversary_age, name, nextYears)
+                context.resources.getQuantityString(
+                    R.plurals.notif_title_today_anniversary_age,
+                    nextYears,
+                    name,
+                    nextYears
+                )
             } else {
                 val resId = if (isCouple) {
                     R.string.notif_title_today_anniversary_couple
@@ -185,7 +190,12 @@ class NotificationTextFormatter @Inject constructor(
             }
 
             1 -> if (hasYear) {
-                context.getString(R.string.notif_title_tomorrow_anniversary_age, name, nextYears)
+                context.resources.getQuantityString(
+                    R.plurals.notif_title_tomorrow_anniversary_age,
+                    nextYears,
+                    name,
+                    nextYears
+                )
             } else {
                 val resId = if (isCouple) {
                     R.string.notif_title_tomorrow_anniversary_couple
@@ -196,7 +206,12 @@ class NotificationTextFormatter @Inject constructor(
             }
 
             7 -> if (hasYear) {
-                context.getString(R.string.notif_title_week_anniversary_age, name, nextYears)
+                context.resources.getQuantityString(
+                    R.plurals.notif_title_week_anniversary_age,
+                    nextYears,
+                    name,
+                    nextYears
+                )
             } else {
                 val resId = if (isCouple) {
                     R.string.notif_title_week_anniversary_couple
@@ -207,8 +222,13 @@ class NotificationTextFormatter @Inject constructor(
             }
 
             else -> if (hasYear) {
+                val pluralsId = if (nextYears == 1) {
+                    R.plurals.notif_title_days_anniversary_first_age
+                } else {
+                    R.plurals.notif_title_days_anniversary_age
+                }
                 context.resources.getQuantityString(
-                    R.plurals.notif_title_days_anniversary_age,
+                    pluralsId,
                     daysBefore,
                     daysBefore,
                     name,

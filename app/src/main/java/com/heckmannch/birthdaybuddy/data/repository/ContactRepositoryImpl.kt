@@ -21,6 +21,8 @@ import com.heckmannch.birthdaybuddy.domain.repository.CalendarSyncRepository
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.repository.WidgetUpdater
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
+import com.heckmannch.birthdaybuddy.util.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -35,6 +37,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -58,6 +61,7 @@ class ContactRepositoryImpl @Inject constructor(
     private val contactDbMapper: ContactDbMapper,
     private val labelConfigMapper: LabelConfigMapper,
     private val contentResolver: ContentResolver,
+    private val clock: Clock,
     private val giftIdeaConverters: GiftIdeaConverters = GiftIdeaConverters(),
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -88,12 +92,20 @@ class ContactRepositoryImpl @Inject constructor(
         .map { it.otherEventsEnabled }
         .distinctUntilChanged()
 
+    override val showOtherEventsInHomeList: Flow<Boolean> = settingsRepository.settings
+        .map { it.showOtherEventsInHomeList }
+        .distinctUntilChanged()
+
     override val disabledOtherEventLabels: Flow<Set<String>> = settingsRepository.settings
         .map { it.disabledOtherEventLabels.toSet() }
         .distinctUntilChanged()
 
     override val labelsEnabled: Flow<Boolean> = settingsRepository.settings
         .map { it.labelsEnabled }
+        .distinctUntilChanged()
+
+    override val hideEmptyLabels: Flow<Boolean> = settingsRepository.settings
+        .map { it.hideEmptyLabels }
         .distinctUntilChanged()
 
     /**
@@ -137,10 +149,27 @@ class ContactRepositoryImpl @Inject constructor(
         contactDao.getAllContactsImmediate().map { contactDbMapper.toDomain(it) }
     }
 
+    /**
+     * Synchronizes system contacts into the local Room cache (`AppDatabase`).
+     *
+     * When `READ_CONTACTS` permission is missing or has been revoked, only the cached system
+     * contacts in `AppDatabase` are cleared via [ContactDao.refreshContacts] (`emptyList()`)
+     * and the home screen widget is refreshed safely via [updateWidgetSafely]. App-owned user
+     * data ([com.heckmannch.birthdaybuddy.data.local.ContactUserData] and [LabelConfigEntity]
+     * in `SettingsDatabase`) is intentionally preserved so it can be merged back when permission
+     * is granted again.
+     */
     override suspend fun syncContacts() = withContext(ioDispatcher) {
         syncMutex.withLock {
             try {
-                if (!permissionChecker.hasContactsPermission()) return@withLock
+                if (!permissionChecker.hasContactsPermission()) {
+                    // Clear only the system-contact cache in AppDatabase so revoked contacts
+                    // cannot leak to widgets, notifications, or AppFunctions, while preserving
+                    // app-owned ContactUserData and LabelConfigEntity in SettingsDatabase.
+                    contactDao.refreshContacts(emptyList())
+                    widgetUpdater.updateWidgetSafely(TAG)
+                    return@withLock
+                }
 
                 val reconciledContacts = coroutineScope {
                     // 1. Load data from all sources in parallel
@@ -163,14 +192,15 @@ class ContactRepositoryImpl @Inject constructor(
                     val dbConfigs = dbConfigsDeferred.await()
                     val userDataMap = userDataDeferred.await()
 
-                    // 2. Synchronize labels
-                    syncLabelConfigs(systemContacts, dbConfigs, groups)
-
-                    // 3. Diffing: Reconcile contacts (CPU-intensive operation offloaded to Dispatchers.Default)
+                    // 2. Diffing & Deduplication: Filter invalid lookupKeys, deduplicate by lookupKey,
+                    //    and reconcile contacts (CPU-intensive operation offloaded to DefaultDispatcher).
+                    //    Room enforces a UNIQUE index on lookupKey, so blank or duplicate keys would
+                    //    otherwise trigger a SQLiteConstraintException in refreshContacts().
                     val (contacts, finalEntities) = withContext(defaultDispatcher) {
-                        val reconciled = ArrayList<Contact>(systemContacts.size)
-                        val entities = ArrayList<ContactEntity>(systemContacts.size)
-                        for (systemContact in systemContacts) {
+                        val deduplicatedByLookupKey = deduplicateContacts(systemContacts)
+                        val reconciled = ArrayList<Contact>(deduplicatedByLookupKey.size)
+                        val entities = ArrayList<ContactEntity>(deduplicatedByLookupKey.size)
+                        for (systemContact in deduplicatedByLookupKey) {
                             val lookupKey = systemContact.lookupKey
                             val existing = dbContacts[lookupKey]
                             val userData = userDataMap[lookupKey]
@@ -188,12 +218,15 @@ class ContactRepositoryImpl @Inject constructor(
                         reconciled to entities
                     }
 
+                    // 3. Synchronize labels using sanitized contacts
+                    syncLabelConfigs(contacts, dbConfigs, groups)
+
                     // 4. Batch update via transaction
                     contactDao.refreshContacts(finalEntities)
 
                     // 5. Update timestamp
                     settingsRepository.updateSettings {
-                        it.copy(lastSyncTimestamp = System.currentTimeMillis())
+                        it.copy(lastSyncTimestamp = clock.currentTimeMillis())
                     }
 
                     contacts
@@ -205,6 +238,7 @@ class ContactRepositoryImpl @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error during contact sync: ${e.message}", e)
+                throw e
             }
         }
     }
@@ -219,13 +253,7 @@ class ContactRepositoryImpl @Inject constructor(
      * rethrown to preserve structured concurrency.
      */
     private suspend fun notifyWidgetAndCalendar(contacts: List<Contact>) {
-        try {
-            widgetUpdater.updateWidget()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error updating widget after contact sync: ${e.message}", e)
-        }
+        widgetUpdater.updateWidgetSafely(TAG, "Error updating widget after contact sync")
 
         try {
             val currentSettings = settingsRepository.getSettingsImmediate()
@@ -250,7 +278,7 @@ class ContactRepositoryImpl @Inject constructor(
         val configsToInsert = buildList {
             // Process all system groups (excluding redundant ones)
             groups.values.asSequence()
-                .filter { it.title.lowercase() !in SystemContactDataSource.redundantLabels }
+                .filter { it.title.lowercase(Locale.ROOT) !in SystemContactDataSource.redundantLabels }
                 .distinctBy { it.title }
                 .forEach { group ->
                     val existing = existingConfigs[group.title]
@@ -270,7 +298,7 @@ class ContactRepositoryImpl @Inject constructor(
 
             // Add missing labels (which might not have a system group)
             allLabelsInSystem.forEach { label ->
-                if (label.lowercase() !in SystemContactDataSource.redundantLabels &&
+                if (label.lowercase(Locale.ROOT) !in SystemContactDataSource.redundantLabels &&
                     !existingConfigs.containsKey(label) &&
                     groups.values.none { it.title == label }
                 ) {
@@ -286,6 +314,7 @@ class ContactRepositoryImpl @Inject constructor(
 
     override suspend fun updateLabelConfig(config: LabelConfig): Unit = withContext(ioDispatcher) {
         labelConfigDao.upsertConfig(labelConfigMapper.toEntity(config))
+        widgetUpdater.updateWidgetSafely(TAG)
     }
 
     override suspend fun updateContactBirthday(
@@ -301,6 +330,77 @@ class ContactRepositoryImpl @Inject constructor(
 
     override suspend fun updateLabelsEnabled(enabled: Boolean) = withContext(ioDispatcher) {
         settingsRepository.updateSettings { it.copy(labelsEnabled = enabled) }
+        widgetUpdater.updateWidgetSafely(TAG)
+    }
+
+    override suspend fun updateHideEmptyLabels(hide: Boolean) = withContext(ioDispatcher) {
+        settingsRepository.updateSettings { it.copy(hideEmptyLabels = hide) }
+    }
+
+    /**
+     * Filters out contacts with blank `lookupKey` values and deterministically deduplicates
+     * entries sharing the same `lookupKey`.
+     *
+     * Preference order on collision:
+     * 1. Entry with a birthday over an entry without a birthday.
+     * 2. Entry whose birthday includes a birth year over one without a year.
+     * 3. Entry with a higher [dataCompletenessScore].
+     * 4. First seen entry on an exact tie.
+     */
+    private fun deduplicateContacts(systemContacts: List<Contact>): List<Contact> {
+        val byLookupKey = LinkedHashMap<String, Contact>(systemContacts.size)
+        for (contact in systemContacts) {
+            val lookupKey = contact.lookupKey
+            if (lookupKey.isBlank()) {
+                Log.w(
+                    TAG,
+                    "Skipping contact with empty or blank lookupKey during sync (contactId=${contact.contactId})"
+                )
+                continue
+            }
+            val existing = byLookupKey[lookupKey]
+            if (existing == null) {
+                byLookupKey[lookupKey] = contact
+            } else {
+                Log.w(
+                    TAG,
+                    "Duplicate lookupKey detected during sync ($lookupKey); selecting preferred entry"
+                )
+                if (isPreferredDuplicate(candidate = contact, current = existing)) {
+                    byLookupKey[lookupKey] = contact
+                }
+            }
+        }
+        return byLookupKey.values.toList()
+    }
+
+    private fun isPreferredDuplicate(candidate: Contact, current: Contact): Boolean {
+        val candidateHasBirthday = candidate.birthday != null
+        val currentHasBirthday = current.birthday != null
+        if (candidateHasBirthday != currentHasBirthday) {
+            return candidateHasBirthday
+        }
+        val candidateHasYear = candidate.birthday?.hasYear == true
+        val currentHasYear = current.birthday?.hasYear == true
+        if (candidateHasYear != currentHasYear) {
+            return candidateHasYear
+        }
+        return candidate.dataCompletenessScore() > current.dataCompletenessScore()
+    }
+
+    private fun Contact.dataCompletenessScore(): Int {
+        var score = 0
+        if (anniversary != null) score += 1
+        if (nameDay != null) score += 1
+        score += customEvents.size
+        if (!phoneNumber.isNullOrBlank()) score += 1
+        if (!imageUri.isNullOrBlank()) score += 1
+        score += labels.size
+        if (isFavorite) score += 1
+        if (hasWhatsApp) score += 1
+        if (hasSignal) score += 1
+        if (fullName.isNotBlank()) score += 1
+        return score
     }
 
     companion object {

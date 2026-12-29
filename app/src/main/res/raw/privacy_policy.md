@@ -1,102 +1,70 @@
-# Terms & Conditions
+# Privacy Policy
 
-These terms and conditions apply to the BirthdayBuddy app (hereby referred to as "Application") for
-mobile devices that was created by Quiter (hereby referred to as "Service Provider") as a Free
-service.
+Protecting your personal data is a top priority for **BirthdayBuddy**. This Privacy Policy explains transparently what data the app processes on your device, why system permissions are requested, and how you remain in full control of your data at all times.
 
-Upon downloading or utilizing the Application, you are automatically agreeing to the following
-terms. It is strongly advised that you thoroughly read and understand these terms prior to using the
-Application.
+## 1. Controller and Contact
 
-## Intellectual Property
+The party responsible for the BirthdayBuddy app is:
 
-Unauthorized copying, modification of the Application, any part of the Application, or our
-trademarks is strictly prohibited. Any attempts to extract the source code of the Application,
-translate the Application into other languages, or create derivative versions are not permitted. All
-trademarks, copyrights, database rights, and other intellectual property rights related to the
-Application remain the property of the Service Provider.
+* **Developer / Project:** Christof Heckmann (Project identifier: Quiter)
+* **Email:** [geburtstagsbuddy@gmail.com](mailto:geburtstagsbuddy@gmail.com)
+* **Postal Address:** **To be added by the maintainer prior to publication if legally required**
 
-## Service Modifications
+If you have any questions regarding privacy in connection with BirthdayBuddy, you can contact the address above by email at any time.
 
-The Service Provider is dedicated to ensuring that the Application is as beneficial and efficient as
-possible. As such, they reserve the right to modify the Application or charge for their services at
-any time and for any reason. The Service Provider assures you that any charges for the Application
-or its services will be clearly communicated to you.
+## 2. Core Principle: 100% Offline and No Server Transmission
 
-## Data Security
+BirthdayBuddy is engineered strictly around data minimization ("Offline-First"):
 
-The Application stores and processes personal data that you have provided to the Service Provider in
-order to provide the Service. It is your responsibility to maintain the security of your phone and
-access to the Application. The Service Provider strongly advise against jailbreaking or rooting your
-phone, which involves removing software restrictions and limitations imposed by the official
-operating system of your device. Such actions could expose your phone to malware, viruses, malicious
-programs, compromise your phone's security features, and may result in the Application not
-functioning correctly or at all.
+* **No Internet Permission:** The app does **not** request network or internet access (INTERNET) in its Android manifest and is technically unable to establish network connections.
+* **No Proprietary Servers:** The developer operates no backend servers or cloud databases. Neither the developer nor third parties gain access to your address book or events through BirthdayBuddy.
+* **No Tracking and No Ads:** BirthdayBuddy contains zero analytics, telemetry, crash-reporting, or advertising SDKs and does **not** use Google Play Services.
 
-## Third-Party Services
+All data processing takes place exclusively locally on your Android device.
 
-Please note that the Application utilizes third-party services that have their own Terms and
-Conditions. Below are the links to the Terms and Conditions of the third-party service providers
-used by the Application:
+## 3. Processed Data and Android Permissions
 
-* [Google Play Services](https://policies.google.com/terms)
+To display and remind you of birthdays, wedding anniversaries, name days, and custom contact events, BirthdayBuddy accesses the following local interfaces strictly after you grant the respective Android permission:
 
-## Limitations of Responsibility
+* **Read Contacts (READ_CONTACTS):** Used solely to read relevant entries locally from the Android system Contacts Provider (names, profile photo URIs, contact groups/labels, phone numbers, existing messenger links, and date events such as birthdays, anniversaries, name days, and custom events). This data is required to display events inside the app and optionally in the homescreen widget.
+* **Modify Contacts (WRITE_CONTACTS – optional):** Used exclusively when you actively add or edit a contact's birthday inside BirthdayBuddy. Changes are written directly to the Android system Contacts Provider. Without write permission, BirthdayBuddy remains usable in read-only mode.
+* **Read and Write Calendar (READ_CALENDAR / WRITE_CALENDAR – optional):** Requested only if you enable Calendar Sync in Settings. BirthdayBuddy then creates local calendars under the local account name "BirthdayBuddy" in the Android system Calendar Provider and writes your enabled birthdays and events locally.
+* **Notifications and Exact Alarms (POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM – optional):** Used exclusively to display locally configured event reminders reliably at the times you choose on your device.
+* **Run at Startup (RECEIVE_BOOT_COMPLETED):** Allows the app to reschedule local reminders and daily homescreen widget updates locally after a device reboot, app update, or time/timezone change.
 
-Please be aware that the Service Provider does not assume responsibility for certain aspects. Some
-functions of the Application require an active internet connection, which can be Wi-Fi or provided
-by your mobile network provider. The Service Provider cannot be held responsible if the Application
-does not function at full capacity due to lack of access to Wi-Fi or if you have exhausted your data
-allowance.
+## 4. Local Storage, Caching, and Backups
 
-If you are using the application outside of a Wi-Fi area, please be aware that your mobile network
-provider's agreement terms still apply. Consequently, you may incur charges from your mobile
-provider for data usage during the connection to the application, or other third-party charges. By
-using the application, you accept responsibility for any such charges, including roaming data
-charges if you use the application outside of your home territory (i.e., region or country) without
-disabling data roaming. If you are not the bill payer for the device on which you are using the
-application, they assume that you have obtained permission from the bill payer.
+BirthdayBuddy strictly separates cached system contacts from your personal app settings:
 
-Similarly, the Service Provider cannot always assume responsibility for your usage of the
-application. For instance, it is your responsibility to ensure that your device remains charged. If
-your device runs out of battery and you are unable to access the Service, the Service Provider
-cannot be held responsible.
+* **Local Contact Cache (AppDatabase):** Contact data read from the system address book, pending notification states, and locally cached contact avatars (internal image cache) are stored exclusively in protected local app storage on your device. Via Android's backup extraction rules, this database is explicitly excluded from cloud backups and device-to-device transfers.
+* **App Settings and User Metadata (SettingsDatabase):** Your app preferences (theme, color scheme, filter options), notification rules, label configurations, as well as gift ideas and spouse links you create inside the app (referenced via technical contact lookup keys) are stored in a separate settings database. This settings database may be backed up and restored via operating-system-level Android Backup (such as Google Cloud Backup, if enabled in your Android system settings) and direct Android device-to-device transfer. The developer has no access to operating-system backups; such backups are governed by the privacy policy of your OS or cloud provider.
+* **Manual Local JSON Export and Import:** Under "Settings → Backup", you can manually export and import your gift ideas (including contact name and lookup key for re-association) as a local JSON file via the Android system file picker (Storage Access Framework). You alone choose and control where this file is stored (local device storage or a storage provider of your choice).
 
-## Accuracy of Information
+## 5. Optional System Integration and User-Initiated Sharing
 
-In terms of the Service Provider's responsibility for your use of the application, it is important
-to note that while they strive to ensure that it is updated and accurate at all times, they do rely
-on third parties to provide information to them so that they can make it available to you. The
-Service Provider accepts no liability for any loss, direct or indirect, that you experience as a
-result of relying entirely on this functionality of the application.
+Data is passed to other apps on your device strictly upon your explicit action:
 
-## Updates and Termination
+* **Phone, SMS, Messenger, and Contacts Apps:** Only when you actively tap an action button (for example calling, composing an SMS, editing a contact in the system Contacts app, or opening a chat in an installed messenger app such as WhatsApp, Signal, Telegram, Threema, Viber, Facebook Messenger, Skype, Discord, or Google Meet) does BirthdayBuddy pass the respective phone number or contact URI to the selected target app via a local Android Intent. To display matching action buttons locally, BirthdayBuddy queries the local Android Package Manager on-device to check which supported messengers are installed; no data leaves the device.
+* **Android 16+ System Integration (AppFunctionService):** On Android 16 and newer, BirthdayBuddy exposes local capabilities via the OS-protected AppFunctionService interface (guarded by the system permission BIND_APP_FUNCTION_SERVICE) to query upcoming birthdays or a contact's birthday and to prepare a birthday message or birthday edit. Only the Android system and on-device system agents or assistants authorized by you can bind to this interface, and only while BirthdayBuddy holds the Contacts permission. Sending a message or saving an edit always requires your confirmation.
+* **Homescreen Widget:** If you add the optional BirthdayBuddy widget to your home screen, it locally displays upcoming birthdays according to your label visibility settings.
 
-The Service Provider may wish to update the application at some point. The application is currently
-available as per the requirements for the operating system (and for any additional systems they
-decide to extend the availability of the application to) may change, and you will need to download
-the updates if you want to continue using the application. The Service Provider does not guarantee
-that it will always update the application so that it is relevant to you and/or compatible with the
-particular operating system version installed on your device. However, you agree to always accept
-updates to the application when offered to you. The Service Provider may also wish to cease
-providing the application and may terminate its use at any time without providing termination notice
-to you. Unless they inform you otherwise, upon any termination, (a) the rights and licenses granted
-to you in these terms will end; (b) you must cease using the application, and (if necessary) delete
-it from your device.
+## 6. Revocation, Data Deletion, and Your Rights
 
-## Changes to These Terms and Conditions
+Because all data is processed exclusively locally on your device, you can exercise full control over your data directly at any time:
 
-The Service Provider may periodically update their Terms and Conditions. Therefore, you are advised
-to review this page regularly for any changes. The Service Provider will notify you of any changes
-by posting the new Terms and Conditions on this page.
+* **Revoking Permissions:** You can revoke any granted permission (Contacts, Calendar, Notifications, Alarms) at any time in the Android system settings. As soon as the Contacts permission (READ_CONTACTS) is revoked, BirthdayBuddy automatically clears the local contact cache (AppDatabase) on the next sync and stops exposing contact data in the app, widget, notifications, and AppFunctionService.
+* **Clearing Local Data and Cache:** Under "Settings → Storage Management", you can clear the app and image cache at any time and jump directly to Android's App Info screen to wipe all stored app data completely. Local calendar entries created by BirthdayBuddy are automatically removed from the system calendar when you disable Calendar Sync.
+* **Uninstallation:** Uninstalling BirthdayBuddy permanently deletes all local app databases and caches from your device. Your original contacts in the Android system address book remain untouched. Manually exported JSON backup files and OS-level cloud backups can be deleted at their respective storage locations at any time.
+* **Access and Right to Lodge a Complaint:** Because the developer does not collect or store any personal usage data, the developer holds no personal data about you. Nevertheless, if you have privacy-related concerns, you have the right to contact the developer or lodge a complaint with a competent data protection supervisory authority.
 
-These terms and conditions are effective as of **2026-05-01**
+## 7. Open-Source License (GPLv3)
 
-## Contact Us
+BirthdayBuddy is free and open-source software licensed under the [GNU General Public License Version 3 (GPLv3)](https://www.gnu.org/licenses/gpl-3.0.html). In accordance with this license, you are expressly permitted to inspect the source code, copy, redistribute, and modify the software under the terms of the GPLv3. To the extent permitted by applicable law and as set forth in the GPLv3, the software is provided free of charge and without warranty.
 
-If you have any questions or suggestions about the Terms and Conditions, please do not hesitate to
-contact the Service Provider at [geburtstagsbuddy@gmail.com](mailto:geburtstagsbuddy@gmail.com).
+## 8. Updates to This Privacy Policy
 
-***
-This Terms and Conditions page was generated
-by [App Privacy Policy Generator](https://app-privacy-policy-generator.nisrulz.com/)
+This Privacy Policy may be updated to reflect new app features or changes in legal requirements. The current version is always available directly inside the app under "Settings → About the app → Privacy Policy".
+
+---
+
+**Effective Date:** 2026-12-01

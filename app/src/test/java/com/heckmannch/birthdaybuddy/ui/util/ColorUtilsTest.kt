@@ -78,11 +78,46 @@ class ColorUtilsTest {
     }
 
     @Test
-    fun contrastingContent_returnsWhiteOnDarkAndBlackOnLight() {
+    fun contrastRatio_matchesWcagBoundsAndSymmetry() {
+        assertThat(Color.Black.contrastRatio(Color.White)).isWithin(0.01f).of(21f)
+        assertThat(Color.White.contrastRatio(Color.Black)).isWithin(0.01f).of(21f)
+        assertThat(Color.Blue.contrastRatio(Color.Blue)).isWithin(0.001f).of(1f)
+
+        val a = Color(0xFF1A237E)
+        val b = Color(0xFFFFF59D)
+        assertThat(a.contrastRatio(b)).isWithin(0.001f).of(b.contrastRatio(a))
+    }
+
+    @Test
+    fun contrastingContent_usesWcagContrastForDarkLightAndPastelColors() {
         assertThat(Color.Black.requiresLightContent()).isTrue()
         assertThat(Color.Black.contrastingContent()).isEqualTo(Color.White)
 
         assertThat(Color.White.requiresLightContent()).isFalse()
         assertThat(Color.White.contrastingContent()).isEqualTo(Color.Black)
+
+        // Pastel tones with relative luminance below 0.5f still achieve higher WCAG contrast with dark ink
+        val pastelBlue = Color(0xFF64B5F6)
+        val pastelLavender = Color(0xFFCE93D8)
+        assertThat(pastelBlue.requiresLightContent()).isFalse()
+        assertThat(pastelBlue.contrastingContent()).isEqualTo(Color.Black)
+        assertThat(pastelLavender.requiresLightContent()).isFalse()
+        assertThat(pastelLavender.contrastingContent()).isEqualTo(Color.Black)
+
+        // Deep dark tones require light ink
+        val deepNavy = Color(0xFF1A237E)
+        assertThat(deepNavy.requiresLightContent()).isTrue()
+        assertThat(deepNavy.contrastingContent()).isEqualTo(Color.White)
+    }
+
+    @Test
+    fun listRequiresLightContent_evaluatesWorstCaseContrastAcrossStops() {
+        assertThat(emptyList<Color>().requiresLightContent()).isFalse()
+
+        val mixedWithNearBlack = listOf(Color(0xFF050505), Color(0xFFB0B0B0), Color(0xFFB0B0B0))
+        assertThat(mixedWithNearBlack.requiresLightContent()).isTrue()
+
+        val pastelGradient = listOf(Color(0xFF64B5F6), Color(0xFF81C784), Color(0xFFFFF59D))
+        assertThat(pastelGradient.requiresLightContent()).isFalse()
     }
 }

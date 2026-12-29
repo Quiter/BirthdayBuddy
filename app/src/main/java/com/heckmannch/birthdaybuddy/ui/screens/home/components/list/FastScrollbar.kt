@@ -362,22 +362,26 @@ internal fun rememberFastScrollState(
  *      (index 0, offset 0) to avoid showing the scrollbar during refresh gestures.
  *    - **Top-of-List Reset**: Reset `hasUserScrolled` to `false` (and hide the scrollbar)
  *      as soon as the list is scrolled completely back to the top (index 0, offset 0).
- *      This ensures UI elements at the very top of the LazyColumn (e.g. `LabelFilterBar`) are
+ *      This ensures UI elements at the very top of the LazyColumn (e.g. leading header banners) are
  *      fully visible and not obscured by the scrollbar.
  *    - **Tab / Filter Switches**: Automatically reset `hasUserScrolled` to `false` AND
  *      `dragOffsetPx` to `0f` when `contacts` change, so programmatic list resets do not
  *      trigger visibility and the thumb always starts at the correct (top) position.
- * 7. **LabelFilterBar / Header Items (IMPORTANT)**:
- *    - The `LabelFilterBar` is rendered as the **first item** inside the [BirthdayList]
- *      `LazyColumn` (not as a separate sticky overlay). This means:
- *      a) It scrolls away when the user scrolls down, and reappears when scrolling back up.
- *      b) The `headerCount` parameter MUST be set to 1 when `availableLabels` is non-empty,
- *         plus 1 more if a couple-suggestion banner is shown. The caller (HomeContent) is
- *         responsible for computing and passing the correct value.
- *      c) The `expectedItemHeights` array allocates `headerCount` slots of 56 dp each before
- *         the contact items (80 dp each), so the linear height model stays accurate.
- *      d) Do NOT move `LabelFilterBar` back to a top-of-screen sticky overlay — that would
- *         break the `headerCount` accounting and cause the scrollbar thumb to jump.
+ * 7. **Header Items (IMPORTANT)**:
+ *    - Leading non-contact header items (such as the optional [CoupleSuggestionBanner] when
+ *      `selectedLabel == ContactLabels.LABEL_ANNIVERSARY && coupleSuggestion != null`) are
+ *      rendered as leading items inside the [BirthdayList] `LazyColumn` (not as a separate
+ *      sticky overlay). This means:
+ *      a) They scroll away when the user scrolls down, and reappear when scrolling back up.
+ *      b) The `headerCount` parameter MUST match the number of leading non-contact items
+ *         (`1` when the couple-suggestion banner is shown, `0` otherwise). The caller
+ *         ([HomeListDetailDisplay]) is responsible for computing and passing the correct value
+ *         in lockstep with [BirthdayList].
+ *      c) The linear height model allocates `headerCount` slots of
+ *         `ScrollbarEstimatedHeaderHeight` (56 dp) each before the contact items
+ *         (`ScrollbarEstimatedContactHeight` / 80 dp), so the estimation stays accurate.
+ *      d) Do NOT move leading header items out of the `LazyColumn` into a sticky overlay
+ *         without updating the `headerCount` accounting, or the scrollbar thumb will jump.
  *
  * @param contentPadding Scaffold or container padding values to constrain the scrollbar
  *                      within the visible list area (e.g. below top app bar and above navigation bar).

@@ -1,6 +1,8 @@
 package com.heckmannch.birthdaybuddy.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.work.ExistingWorkPolicy
@@ -10,6 +12,7 @@ import com.heckmannch.birthdaybuddy.util.AlarmScheduler
 import dagger.hilt.android.EntryPointAccessors
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.spyk
@@ -32,6 +35,7 @@ class WidgetUpdateAlarmReceiverTest {
     private val entryPoint = mockk<WidgetUpdateAlarmReceiver.WidgetUpdateAlarmReceiverEntryPoint>()
     private val alarmScheduler = mockk<AlarmScheduler>(relaxed = true)
     private val workManager = mockk<WorkManager>(relaxed = true)
+    private val appWidgetManager = mockk<AppWidgetManager>(relaxed = true)
     private val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
     private val testScope = CoroutineScope(Dispatchers.Unconfined)
     private val testDispatcher = Dispatchers.Unconfined
@@ -46,6 +50,11 @@ class WidgetUpdateAlarmReceiverTest {
 
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any()) } returns workManager
+
+        mockkConstructor(ComponentName::class)
+        mockkStatic(AppWidgetManager::class)
+        every { AppWidgetManager.getInstance(any()) } returns appWidgetManager
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf(1)
 
         mockkStatic(android.util.Log::class)
         every { android.util.Log.d(any(), any()) } returns 0
@@ -89,6 +98,19 @@ class WidgetUpdateAlarmReceiverTest {
                 any<OneTimeWorkRequest>(),
             )
         }
+        verify(exactly = 1) { alarmScheduler.scheduleNextWidgetUpdateAlarm() }
+        verify(exactly = 1) { pendingResult.finish() }
+    }
+
+    @Test
+    fun `onReceive with no placed widgets cancels worker instead of enqueueing`() {
+        every { appWidgetManager.getAppWidgetIds(any()) } returns intArrayOf()
+        val intent = createIntent()
+
+        receiver.onReceive(context, intent)
+
+        verify(exactly = 1) { workManager.cancelUniqueWork("DailyWidgetUpdateSingle") }
+        verify(exactly = 0) { workManager.enqueueUniqueWork(any(), any(), any<OneTimeWorkRequest>()) }
         verify(exactly = 1) { alarmScheduler.scheduleNextWidgetUpdateAlarm() }
         verify(exactly = 1) { pendingResult.finish() }
     }

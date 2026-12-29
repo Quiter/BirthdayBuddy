@@ -290,13 +290,13 @@ class NotificationTextFormatterTest {
         val titleDays = formatter.buildTitle(listOf(contact), 2, EventType.ANNIVERSARY, fixedToday)
 
         assertThat(titleToday).isEqualTo(
-            context.getString(R.string.notif_title_today_anniversary_age, "Anna Schmidt", 10)
+            context.resources.getQuantityString(R.plurals.notif_title_today_anniversary_age, 10, "Anna Schmidt", 10)
         )
         assertThat(titleTomorrow).isEqualTo(
-            context.getString(R.string.notif_title_tomorrow_anniversary_age, "Anna Schmidt", 10)
+            context.resources.getQuantityString(R.plurals.notif_title_tomorrow_anniversary_age, 10, "Anna Schmidt", 10)
         )
         assertThat(titleWeek).isEqualTo(
-            context.getString(R.string.notif_title_week_anniversary_age, "Anna Schmidt", 10)
+            context.resources.getQuantityString(R.plurals.notif_title_week_anniversary_age, 10, "Anna Schmidt", 10)
         )
         assertThat(titleDays).isEqualTo(
             context.resources.getQuantityString(
@@ -307,6 +307,43 @@ class NotificationTextFormatterTest {
                 10
             )
         )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun buildTitle_anniversary_firstVsSecondYear_pluralizesCorrectlyInEnglish() {
+        val firstYearToday = Contact(
+            contactId = "1",
+            lookupKey = "key1",
+            fullName = "Anna Schmidt",
+            anniversary = LocalDate.of(2025, 6, 15)
+        )
+        val firstYearTomorrow = firstYearToday.copy(anniversary = LocalDate.of(2025, 6, 16))
+        val firstYearWeek = firstYearToday.copy(anniversary = LocalDate.of(2025, 6, 22))
+        val firstYearDays = firstYearToday.copy(anniversary = LocalDate.of(2025, 6, 18))
+
+        val secondYearToday = firstYearToday.copy(anniversary = LocalDate.of(2024, 6, 15))
+        val secondYearTomorrow = firstYearToday.copy(anniversary = LocalDate.of(2024, 6, 16))
+        val secondYearWeek = firstYearToday.copy(anniversary = LocalDate.of(2024, 6, 22))
+        val secondYearDays = firstYearToday.copy(anniversary = LocalDate.of(2024, 6, 18))
+
+        assertThat(formatter.buildTitle(listOf(firstYearToday), 0, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (1 year) is today!")
+        assertThat(formatter.buildTitle(listOf(firstYearTomorrow), 1, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (1 year) is tomorrow!")
+        assertThat(formatter.buildTitle(listOf(firstYearWeek), 7, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (1 year) is in one week!")
+        assertThat(formatter.buildTitle(listOf(firstYearDays), 3, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (1 year) is in 3 days!")
+
+        assertThat(formatter.buildTitle(listOf(secondYearToday), 0, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (2 years) is today!")
+        assertThat(formatter.buildTitle(listOf(secondYearTomorrow), 1, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (2 years) is tomorrow!")
+        assertThat(formatter.buildTitle(listOf(secondYearWeek), 7, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (2 years) is in one week!")
+        assertThat(formatter.buildTitle(listOf(secondYearDays), 3, EventType.ANNIVERSARY, fixedToday))
+            .isEqualTo("Anna Schmidt's wedding anniversary (2 years) is in 3 days!")
     }
 
     @Test
@@ -366,13 +403,13 @@ class NotificationTextFormatterTest {
         val titleDays = formatter.buildTitle(listOf(contact1, contact2), 4, EventType.ANNIVERSARY, fixedToday)
 
         assertThat(titleToday).isEqualTo(
-            context.getString(R.string.notif_title_today_anniversary_age, mergedName, 10)
+            context.resources.getQuantityString(R.plurals.notif_title_today_anniversary_age, 10, mergedName, 10)
         )
         assertThat(titleTomorrow).isEqualTo(
-            context.getString(R.string.notif_title_tomorrow_anniversary_age, mergedName, 10)
+            context.resources.getQuantityString(R.plurals.notif_title_tomorrow_anniversary_age, 10, mergedName, 10)
         )
         assertThat(titleWeek).isEqualTo(
-            context.getString(R.string.notif_title_week_anniversary_age, mergedName, 10)
+            context.resources.getQuantityString(R.plurals.notif_title_week_anniversary_age, 10, mergedName, 10)
         )
         assertThat(titleDays).isEqualTo(
             context.resources.getQuantityString(

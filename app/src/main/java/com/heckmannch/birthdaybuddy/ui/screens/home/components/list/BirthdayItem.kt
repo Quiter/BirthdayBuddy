@@ -49,13 +49,14 @@ import com.heckmannch.birthdaybuddy.ui.theme.AlphaEmphasisLow
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayBuddyTheme
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdayGold
 import com.heckmannch.birthdaybuddy.ui.theme.BirthdaySilver
+import com.heckmannch.birthdaybuddy.ui.theme.eventConfettiColors
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeLarge
 import com.heckmannch.birthdaybuddy.ui.theme.IconSizeSmall
 import com.heckmannch.birthdaybuddy.ui.theme.KidColors
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingMedium
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingNormal
+import com.heckmannch.birthdaybuddy.domain.util.hasYear
 import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
-import com.heckmannch.birthdaybuddy.util.hasYear
 import java.time.LocalDate
 
 @Composable
@@ -81,13 +82,18 @@ fun BirthdayItem(
         }
     }
 
-    val confettiColors = remember(contact.isToday, contact.birthdayTier) {
+    val eventSeedColorArgb = contact.resolvedEventColorArgb()
+    val confettiColors = remember(contact.isToday, contact.birthdayTier, eventSeedColorArgb) {
         if (!contact.isToday) return@remember emptyList()
-        when (contact.birthdayTier) {
-            BirthdayTier.MILESTONE_GOLD -> listOf(BirthdayGold)
-            BirthdayTier.MILESTONE_SILVER -> listOf(BirthdaySilver, Color.White)
-            BirthdayTier.CHILD -> KidColors
-            BirthdayTier.REGULAR -> listOf(BirthdaySilver, Color.White)
+        if (eventSeedColorArgb != null) {
+            eventConfettiColors(Color(eventSeedColorArgb))
+        } else {
+            when (contact.birthdayTier) {
+                BirthdayTier.MILESTONE_GOLD -> listOf(BirthdayGold)
+                BirthdayTier.MILESTONE_SILVER -> listOf(BirthdaySilver, Color.White)
+                BirthdayTier.CHILD -> KidColors
+                BirthdayTier.REGULAR -> listOf(BirthdaySilver, Color.White)
+            }
         }
     }
 
@@ -123,6 +129,8 @@ fun BirthdayItem(
                         isToday = contact.isToday,
                         nextAge = contact.nextAge,
                         daysUntilNext = contact.daysUntilNext,
+                        eventType = contact.eventType,
+                        style = style,
                         onEditBirthday = onOpenDatePicker,
                     )
                 }
@@ -140,7 +148,7 @@ fun BirthdayItem(
                         contactId = contact.contactId,
                         lookupKey = contact.lookupKey,
                         phoneNumber = contact.phoneNumber,
-                        hasBirthday = contact.daysUntilNext != null,
+                        hasBirthday = contact.birthday != null,
                         onAddBirthday = onOpenDatePicker,
                         actions = actions,
                         isCouple = contact.isCouple
