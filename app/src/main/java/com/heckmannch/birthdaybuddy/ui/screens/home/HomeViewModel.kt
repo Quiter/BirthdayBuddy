@@ -20,12 +20,14 @@ import com.heckmannch.birthdaybuddy.domain.usecase.IgnoreCoupleSuggestionUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.LinkAsCoupleUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.UnlinkCoupleUseCase
 import com.heckmannch.birthdaybuddy.domain.util.sanitizeBirthdayDate
+import com.heckmannch.birthdaybuddy.ui.components.couples.toCoupleCandidates
 import com.heckmannch.birthdaybuddy.ui.mapper.ContactUiMapper
 import com.heckmannch.birthdaybuddy.ui.mapper.CoupleSuggestionUiMapper
 import com.heckmannch.birthdaybuddy.ui.model.ContactUiModel
 import com.heckmannch.birthdaybuddy.ui.model.CoupleSuggestionUiModel
 import com.heckmannch.birthdaybuddy.ui.model.HomeUiState
 import com.heckmannch.birthdaybuddy.ui.model.PendingBirthdayEdit
+import com.heckmannch.birthdaybuddy.ui.model.PendingCoupleLink
 import com.heckmannch.birthdaybuddy.ui.screens.home.HomeViewModel.Companion.SEARCH_DEBOUNCE_DURATION
 import com.heckmannch.birthdaybuddy.util.Clock
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,12 +50,14 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -106,7 +110,7 @@ class HomeViewModel @Inject constructor(
     private val linkAsCoupleUseCase: LinkAsCoupleUseCase,
     private val unlinkCoupleUseCase: UnlinkCoupleUseCase,
     private val ignoreCoupleSuggestionUseCase: IgnoreCoupleSuggestionUseCase,
-    timeRepository: TimeRepository,
+    private val timeRepository: TimeRepository,
     private val permissionChecker: PermissionChecker,
     private val clock: Clock,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -137,6 +141,7 @@ class HomeViewModel @Inject constructor(
         val isSyncing: Boolean = false,
         val hasContactPermission: Boolean = false,
         val pendingBirthdayEdit: PendingBirthdayEdit? = null,
+        val pendingCoupleLink: PendingCoupleLink? = null,
     )
 
     /**
@@ -311,10 +316,27 @@ class HomeViewModel @Inject constructor(
     }.flowOn(defaultDispatcher)
 
     /**
+     * Determines whether new couple suggestions should be surfaced proactively on the unfiltered
+     * Home list (when periodic couple checks and anniversaries are active).
+     */
+    private val showCoupleSuggestionOnHome: Flow<Boolean> = combine(
+        labelSettingsState,
+        settingsRepository.settings.map { it.autoCoupleCheckEnabled }.distinctUntilChanged(),
+    ) { labelSettings, autoCoupleCheckEnabled ->
+        autoCoupleCheckEnabled &&
+            labelSettings.otherEventsEnabled &&
+            ContactLabels.LABEL_ANNIVERSARY !in labelSettings.disabledOtherEventLabels &&
+            ContactLabels.LABEL_ANNIVERSARY !in labelSettings.ignoredLabels
+    }
+        .distinctUntilChanged()
+        .flowOn(defaultDispatcher)
+
+    /**
      * Reactive stream providing the top couple merge suggestion banner when applicable.
      */
     private val coupleSuggestion: Flow<CoupleSuggestionUiModel?> = getCoupleSuggestionUseCase(
-        selectedLabel = _userUiState.map { it.selectedLabel }.distinctUntilChanged()
+        selectedLabel = _userUiState.map { it.selectedLabel }.distinctUntilChanged(),
+        showOnHomeList = showCoupleSuggestionOnHome,
     ).map { suggestion ->
         suggestion?.let { coupleSuggestionUiMapper.toUiModel(it) }
     }.flowOn(defaultDispatcher)
@@ -338,6 +360,7 @@ class HomeViewModel @Inject constructor(
             coupleSuggestion = suggestion,
             hasContactPermission = userState.hasContactPermission,
             pendingBirthdayEdit = userState.pendingBirthdayEdit,
+            pendingCoupleLink = userState.pendingCoupleLink,
         )
     }
         .flowOn(defaultDispatcher)
@@ -599,6 +622,7 @@ class HomeViewModel @Inject constructor(
 
             // Merges two independent contacts into a single couple entity.
             is HomeIntent.LinkAsCouple -> {
+                _userUiState.update { it.copy(pendingCoupleLink = null) }
                 launchSafe("link couple") {
                     linkAsCoupleUseCase(intent.lookupKey1, intent.lookupKey2)
                 }
@@ -649,6 +673,35 @@ class HomeViewModel @Inject constructor(
             // Dismisses the active birthday picker dialog and clears pending edit state.
             is HomeIntent.DismissBirthdayPicker -> {
                 _userUiState.update { it.copy(pendingBirthdayEdit = null) }
+            }
+
+            // Opens the manual couple-linking dialog pre-selected with the tapped contact.
+            is HomeIntent.OpenCoupleLinkDialog -> {
+                launchSafe("open couple link dialog") {
+                    val allContacts = contactRepository.getAllContactsImmediate()
+                    val locale = timeRepository.currentLocale.first()
+                    val candidates = withContext(defaultDispatcher) {
+                        allContacts.toCoupleCandidates(
+                            locale = locale,
+                            includeLookupKey = intent.lookupKey,
+                        )
+                    }
+                    if (candidates.any { it.lookupKey == intent.lookupKey }) {
+                        _userUiState.update {
+                            it.copy(
+                                pendingCoupleLink = PendingCoupleLink(
+                                    firstContactLookupKey = intent.lookupKey,
+                                    candidates = candidates,
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Dismisses the active manual couple-linking dialog.
+            is HomeIntent.DismissCoupleLinkDialog -> {
+                _userUiState.update { it.copy(pendingCoupleLink = null) }
             }
         }
     }

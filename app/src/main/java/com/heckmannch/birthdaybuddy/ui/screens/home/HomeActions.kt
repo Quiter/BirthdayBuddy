@@ -32,6 +32,7 @@ data class HomeActions(
     val onUnlinkCouple: (String) -> Unit = {},
     val onLinkAsCouple: (String, String) -> Unit = { _, _ -> },
     val onIgnoreCoupleSuggestion: (String, String) -> Unit = { _, _ -> },
+    val onOpenCoupleLinkDialog: (String) -> Unit = {},
 ) {
     companion object {
         /**

@@ -1,6 +1,7 @@
 package com.heckmannch.birthdaybuddy.ui.model
 
 import androidx.compose.runtime.Immutable
+import com.heckmannch.birthdaybuddy.ui.components.couples.CoupleCandidateUiModel
 import java.time.LocalDate
 
 /**
@@ -20,6 +21,18 @@ data class PendingBirthdayEdit(
 )
 
 /**
+ * Holds state for an open manual couple-linking dialog triggered from a contact on the Home screen.
+ *
+ * @property firstContactLookupKey Lookup key of the contact pre-selected as the first partner.
+ * @property candidates Eligible unlinked contacts available to pair with [firstContactLookupKey].
+ */
+@Immutable
+data class PendingCoupleLink(
+    val firstContactLookupKey: String,
+    val candidates: List<CoupleCandidateUiModel>,
+)
+
+/**
  * Bundled UI state for the Home screen.
  */
 @Immutable
@@ -33,4 +46,5 @@ data class HomeUiState(
     val coupleSuggestion: CoupleSuggestionUiModel? = null,
     val hasContactPermission: Boolean = false,
     val pendingBirthdayEdit: PendingBirthdayEdit? = null,
+    val pendingCoupleLink: PendingCoupleLink? = null,
 )

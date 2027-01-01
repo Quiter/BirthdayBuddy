@@ -25,7 +25,9 @@ data class AppSettings(
     val themeAccent: ThemeAccent = ThemeAccent.SYSTEM,
     val customAccentColor: String? = null,
     val labelsEnabled: Boolean = true,
-    val hideEmptyLabels: Boolean = false
+    val hideEmptyLabels: Boolean = false,
+    val autoCoupleCheckEnabled: Boolean = true,
+    val lastCoupleCheckTimestamp: Long = 0L,
 ) {
     /**
      * Returns `true` if "Other events" is globally enabled and [eventKey] has not been

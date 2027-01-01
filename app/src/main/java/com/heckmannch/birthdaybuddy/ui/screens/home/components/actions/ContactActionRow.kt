@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.FilledTonalIconButton
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.heckmannch.birthdaybuddy.R
 import com.heckmannch.birthdaybuddy.di.IoDispatcher
+import com.heckmannch.birthdaybuddy.domain.model.EventType
 import com.heckmannch.birthdaybuddy.domain.model.MessengerApp
 import com.heckmannch.birthdaybuddy.ui.screens.home.HomeActions
 import com.heckmannch.birthdaybuddy.ui.theme.AlphaContainerSubtle
@@ -71,6 +73,7 @@ fun ContactActionRow(
     actions: HomeActions,
     modifier: Modifier = Modifier,
     isCouple: Boolean = false,
+    eventType: EventType = EventType.BIRTHDAY,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -154,6 +157,13 @@ fun ContactActionRow(
                 label = stringResource(R.string.action_unlink_couple),
                 brandColor = MaterialTheme.colorScheme.error,
                 onClick = { actions.onUnlinkCouple(lookupKey) }
+            )
+        } else if (eventType == EventType.ANNIVERSARY) {
+            ActionItem(
+                icon = Icons.Default.Link,
+                label = stringResource(R.string.action_link_couple),
+                brandColor = PixelBlue,
+                onClick = { actions.onOpenCoupleLinkDialog(lookupKey) }
             )
         }
 

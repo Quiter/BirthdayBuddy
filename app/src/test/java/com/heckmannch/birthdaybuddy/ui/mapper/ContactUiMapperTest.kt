@@ -529,4 +529,38 @@ class ContactUiMapperTest {
         assertThat(result.first { it.eventType == EventType.NAME_DAY }.eventColor).isEqualTo(0xFF457B9D.toInt())
         assertThat(result.first { it.eventType == EventType.CUSTOM }.eventColor).isEqualTo(0xFF4CAF50.toInt())
     }
+
+    @Test
+    fun `mapToUiModels merges manually linked symmetrical couple even when only one partner has anniversary`() {
+        val contacts = listOf(
+            Contact(
+                contactId = "1",
+                lookupKey = "k1",
+                fullName = "Max Mustermann",
+                anniversary = LocalDate.of(2015, 6, 15),
+                spouseLookupKey = "k2",
+            ),
+            Contact(
+                contactId = "2",
+                lookupKey = "k2",
+                fullName = "Erika Mustermann",
+                anniversary = null,
+                spouseLookupKey = "k1",
+            ),
+        )
+
+        val result = mapper.mapToUiModels(
+            contacts = contacts,
+            today = today,
+            selectedLabel = ContactLabels.LABEL_ANNIVERSARY,
+            labelsEnabled = true,
+            otherEventsEnabled = true,
+        )
+
+        assertThat(result).hasSize(1)
+        val merged = result.single()
+        assertThat(merged.isCouple).isTrue()
+        assertThat(merged.fullName).isEqualTo("Max & Erika Mustermann")
+        assertThat(merged.secondLookupKey).isEqualTo("k2")
+    }
 }

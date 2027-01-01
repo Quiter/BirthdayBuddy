@@ -89,7 +89,7 @@ class HomeViewModelGiftIdeaTest {
         every { getContactsUseCase(any(), any(), any(), any()) } returns MutableStateFlow(
             emptyList()
         )
-        every { getCoupleSuggestionUseCase(any()) } returns MutableStateFlow(null)
+        every { getCoupleSuggestionUseCase(any(), any()) } returns MutableStateFlow(null)
         every { permissionChecker.hasContactsPermission() } returns true
 
         viewModel = HomeViewModel(

@@ -1005,4 +1005,50 @@ class HomeViewModelTest {
 
         collectJob.cancel()
     }
+
+    @Test
+    fun `openCoupleLinkDialog loads unlinked candidates and dismiss clears state`() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val c1 = Contact(
+            contactId = "1",
+            lookupKey = "k1",
+            fullName = "Max Mustermann",
+            anniversary = LocalDate.of(2015, 6, 15),
+        )
+        val c2 = Contact(
+            contactId = "2",
+            lookupKey = "k2",
+            fullName = "Erika Mustermann",
+            anniversary = LocalDate.of(2015, 6, 15),
+        )
+        val c3 = Contact(
+            contactId = "3",
+            lookupKey = "k3",
+            fullName = "Already Linked",
+            spouseLookupKey = "k4",
+        )
+        whenever(contactRepository.getAllContactsImmediate()).thenReturn(listOf(c1, c2, c3))
+
+        viewModel = createViewModel(
+            getContactsUseCase = GetContactsUseCase(testDispatcher),
+            defaultDispatcher = testDispatcher,
+        )
+        val collectJob = launch(testDispatcher) {
+            viewModel.uiState.collect {}
+        }
+
+        viewModel.onIntent(HomeIntent.OpenCoupleLinkDialog("k1"))
+        advanceUntilIdle()
+
+        val pending = viewModel.uiState.value.pendingCoupleLink
+        assertThat(pending).isNotNull()
+        assertThat(pending!!.firstContactLookupKey).isEqualTo("k1")
+        assertThat(pending.candidates.map { it.lookupKey }).containsExactly("k1", "k2")
+
+        viewModel.onIntent(HomeIntent.DismissCoupleLinkDialog)
+        advanceUntilIdle()
+
+        assertThat(viewModel.uiState.value.pendingCoupleLink).isNull()
+        collectJob.cancel()
+    }
 }

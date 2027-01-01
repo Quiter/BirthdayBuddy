@@ -556,6 +556,7 @@ private fun DetailHeaderBand(
                 onAddBirthday = onOpenDatePicker,
                 actions = actions,
                 isCouple = contact.isCouple,
+                eventType = contact.eventType,
                 modifier = Modifier.headerActionsEntrance(entrance),
             )
         }

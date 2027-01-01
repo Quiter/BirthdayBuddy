@@ -31,6 +31,7 @@
   - `ContactRepositoryImpl.kt`: Kontaktsynchronisation, Caching & Label-Management (Room, ContentResolver).
   - `GiftIdeaRepositoryImpl.kt`: Geschenkideen-CRUD, atomarer DB-Commit & JSON-Backup.
   - `CoupleRepositoryImpl.kt`: Verknüpfung verheirateter Ehepartner & Vorschlagsverwaltung.
+  - `CoupleCheckSchedulerImpl.kt`: WorkManager-Planung für die tägliche Hintergrundprüfung nach neuen Paaren (`CoupleCheckWorker` in `data.worker`).
   - `SettingsRepositoryImpl.kt`: Thread-sichere Mutation von `AppSettings` via `Mutex`.
   - `NotificationRepositoryImpl.kt`, `CalendarSyncRepositoryImpl.kt`, `TimeRepositoryImpl.kt`, `StorageRepositoryImpl.kt`.
   - Helpers & Data Sources: `RepositoryTransactionHelper`, `WidgetUpdaterExtensions`, `GiftIdeaBackupManager`, `BirthdayWidgetUpdater`, `NotificationSchedulerImpl`, `SystemCalendarDataSourceImpl`, `SystemCalendarInfo`, `SystemContactDataSource`.
@@ -40,14 +41,14 @@
   - Utilities: `AndroidCalendarStringProvider.kt`, `AndroidDeviceRegionProvider.kt`.
 
 ## 📁 Domain Layer (`domain`)
-- **Repositories (`domain.repository`)**: Interfaces für `ContactRepository`, `GiftIdeaRepository`, `CoupleRepository`, `SettingsRepository`, `NotificationRepository`, `CalendarSyncRepository`, `TimeRepository`, `StorageRepository`, `NotificationScheduler`, `WidgetUpdater`.
+- **Repositories (`domain.repository`)**: Interfaces für `ContactRepository`, `GiftIdeaRepository`, `CoupleRepository`, `CoupleCheckScheduler`, `SettingsRepository`, `NotificationRepository`, `CalendarSyncRepository`, `TimeRepository`, `StorageRepository`, `NotificationScheduler`, `WidgetUpdater`.
 - **Permission & Models (`domain.permission`, `domain.model`)**:
   - `PermissionChecker`: Plattformunabhängige Berechtigungsprüfung.
   - Modelle: `ContactLabels` (Pseudo-Labels), `CoupleSuggestion`, `GiftIdea`, `EventType` (Enum), `MessengerApp` (Enum).
 - **Use Cases (`domain.usecase`)**:
   - Kontakte & Filter: `GetContactsUseCase`, `GetDetectedOtherEventsUseCase`, `GetCategorizedLabelsUseCase`.
   - Benachrichtigungen: `GetPendingNotificationsUseCase`, `SnoozeNotificationUseCase`, `SyncNotificationSchedulingUseCase`, `MarkNotificationAsDoneUseCase`, `DismissNotificationUseCase`, `CleanupOldNotificationsUseCase`.
-  - Paar-Verknüpfungen: `GetCoupleSuggestionUseCase`, `LinkAsCoupleUseCase`, `UnlinkCoupleUseCase`, `IgnoreCoupleSuggestionUseCase`.
+  - Paar-Verknüpfungen: `GetCoupleSuggestionUseCase`, `GetAllCoupleSuggestionsUseCase`, `LinkAsCoupleUseCase`, `UnlinkCoupleUseCase`, `IgnoreCoupleSuggestionUseCase`, `CheckForNewCouplesUseCase`, `SyncCoupleCheckSchedulingUseCase`.
   - Geschenkideen: `ExportGiftIdeasUseCase`, `ImportGiftIdeasUseCase`.
   - Kalender & Widgets: `SyncCalendarUseCase`, `SetCalendarSyncEnabledUseCase`, `UpdateCalendarColorUseCase`, `ScheduleDailyWidgetUpdateUseCase`.
 - **Utilities (`domain.util`)**: `CalendarStringProvider`, `ContactFilterLogic`, `DateUtils` (Datumsberechnungen), `DeviceRegionProvider`, `NotificationKeyUtils`, `PhoneNumberNormalizer` (E.164 Normalisierung).
@@ -70,6 +71,7 @@
   - **Bars (`ui.components.bars/`)**: `AppTopHeader` (zentraler Header mit animierter Suchleiste), `GlassPillBar` (`FloatingPillBar`), `GlassBlur` (`LocalBackdropHaze`, `glassFill`).
   - **Cards (`ui.components.cards/`)**: `GlassCard` (`GlassCardLayout`, `GlassCardScope`, `GlassCardTag`, `GlassCardExpandButton`, `GlassCardLoading`), `ContactCard` (`BirthdayCard`), `GlassCardStyle`, `CardBackground`, `CardBorder`, `SelectableCard`.
   - **Color Picker (`ui.components.colorpicker/`)**: `ColorPickerDialog` (Portrait- & Landscape-Layout), `ColorPickerCanvas` (`HsvColor`, `SaturationValuePanel`, `HueSlider`), `ColorPresets` (`ColorPresetGrid`, `ColorPresetSwatch`, `PRESET_GRID_COLUMNS`, `PICKER_PRESET_COLUMNS`).
+  - **Couples (`ui.components.couples/`)**: `ManualCoupleLinkDialog` (`CoupleCandidateUiModel`, `toCoupleCandidates` – durchsuchbarer Dialog zum manuellen Verbinden zweier Kontakte mit Priorisierung nach gleichem Hochzeitstag und Nachnamen).
   - **Layout (`ui.components.layout/`)**: `ResponsiveLayout` (`WindowSizeClass`, `AppResponsiveScaffold`, `AdaptiveContentContainer`), `PageScaffold` (`PinnedHeaderPage`, `FloatingBarsLayout`, `PageInsets`).
   - **Settings (`ui.components.settings/`)**: Morphe-inspiriertes Material-3-Expressive-System aus `ConnectedShapes` (`ConnectedShapes.Pill`/`.Card`, `CornerRadii`, `rememberPressShape`, `shapedClickable`, `shapedToggleable`), `SegmentedGroup` (`SettingsGroup`, `ListSegment`, `FoldingVisibility`), `SettingsSearch` (`SettingsSearch`, `SettingsSearchState`, `SearchableSetting`, `SettingsSection`, `SettingsColumn`, `SettingsSearchBackHandler`), `OptionTiles` (`OptionGroup`, `SelectionTile`, `ModernIconOptionCard`), `SettingsNotice` (`SettingsNotice`, `SettingsFooter`, `InfoStatBox`, `SettingsEmptyState`), `SettingsRows` (`SurfaceCard`, `SettingsItemCard`, `SectionCard`, `ToggleSwitch`, `SettingsItem`, `SettingsSwitchItem`, `ThemedIcon`, `IconTextRow`, `ForwardChevronIcon`), `SettingsLayout` (`SettingsPageHeader`, `SettingsHeaderActionButton`, `SettingsSubpageScaffold`, `verticalScrollFade`) und `SettingsDetailPane` (`SettingsDetailPane`, `SettingsDetailPlaceholder`).
   - **Basis-Komponenten (`ui.components/`)**: `AppSwitch`, `StepItem`.
@@ -88,7 +90,7 @@
     - `subscreens/otherevents/`: `OtherEventsSettingsScreen`, `OtherEventsViewModel`, `OtherEventsUiState`.
     - `subscreens/backup/`: `BackupScreen`, `BackupViewModel`, `BackupUiState`.
     - `subscreens/theme/`: `ThemeSettingsScreen`, `ThemeViewModel`, `ThemeUiState`.
-    - `subscreens/sync/`: `SyncSettingsScreen`, `SyncViewModel`.
+    - `subscreens/sync/`: `SyncSettingsScreen`, `SyncViewModel` („Kontakte & Paare“: manuelle Synchronisierung, regelmäßige & manuelle Paar-Prüfung, Paar-Vorschläge, manuelles Verbinden & Verwaltung verbundener Paare).
     - `subscreens/about/`: `AboutScreen`, `LicensesScreen`, `PrivacyPolicyScreen`.
     - `subscreens/storage/`: `StorageSettingsScreen`, `StorageSettingsViewModel`, `StorageUiState`.
 
@@ -124,7 +126,7 @@
 - **Utilities & Widgets**: `AlarmSchedulerTest`, `ContextExtensionsTest`, `IntentParserTest`, `IntentExtrasTest`, `MessengerIntentBuilderTest`, `MessengerUtilsTest`, `WidgetLayoutHelperTest`, `BirthdayWidgetWorkerTest`.
 
 ### 📁 Instrumentierte Integrationstests (`app/src/androidTest`)
-- DB-Migrationstests: `MigrationTest.kt` (V1–V13), `SettingsMigrationTest.kt` (V1–V14).
+- DB-Migrationstests: `MigrationTest.kt` (V1–V13), `SettingsMigrationTest.kt` (V1–V15).
 - Provider & Integration: `NotificationRepositoryTest`, `SystemContactDataSourceTest`, `CalendarSyncRepositoryTest`, `BirthdayItemInteractionTest`.
 
 ### 📸 Screenshot-Tests (`app/src/test/java/.../screenshot/`)

@@ -145,6 +145,10 @@ class GetPendingNotificationsUseCase @Inject constructor(
                         val spouse = if (spouseKey != null) {
                             anniversaries.find {
                                 it.lookupKey == spouseKey && it.spouseLookupKey == contact.lookupKey
+                            } ?: allContacts.find {
+                                it.lookupKey == spouseKey &&
+                                    it.spouseLookupKey == contact.lookupKey &&
+                                    it.anniversary == null
                             }
                         } else {
                             null

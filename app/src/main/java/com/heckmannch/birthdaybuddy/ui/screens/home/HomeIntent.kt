@@ -152,4 +152,16 @@ sealed interface HomeIntent {
      * Dispatched when the birthday date picker dialog is dismissed or cancelled without saving.
      */
     data object DismissBirthdayPicker : HomeIntent
+
+    /**
+     * Dispatched to open the manual couple-linking dialog pre-selected with [lookupKey].
+     *
+     * @property lookupKey Lookup key of the contact to pair with another contact.
+     */
+    data class OpenCoupleLinkDialog(val lookupKey: String) : HomeIntent
+
+    /**
+     * Dispatched when the manual couple-linking dialog is dismissed without linking.
+     */
+    data object DismissCoupleLinkDialog : HomeIntent
 }

@@ -164,12 +164,12 @@ fun HomeListDetailDisplay(
                             )
 
                             val currentHeaderCount = remember(
-                                uiState.selectedLabel,
                                 uiState.coupleSuggestion,
+                                uiState.searchQuery,
                             ) {
                                 val currentShowCoupleSuggestion =
-                                    (uiState.selectedLabel == ContactLabels.LABEL_ANNIVERSARY) &&
-                                        (uiState.coupleSuggestion != null)
+                                    (uiState.coupleSuggestion != null) &&
+                                        uiState.searchQuery.isEmpty()
                                 if (currentShowCoupleSuggestion) 1 else 0
                             }
 

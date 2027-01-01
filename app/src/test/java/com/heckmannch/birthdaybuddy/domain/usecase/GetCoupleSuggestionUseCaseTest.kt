@@ -117,4 +117,33 @@ class GetCoupleSuggestionUseCaseTest {
             assertThat(result.secondLookupKey).isEqualTo("key2")
             assertThat(result.secondName).isEqualTo("Erika Müller")
         }
+
+    @Test
+    fun `when selectedLabel is null and showOnHomeList is true, returns unignored suggestion`() =
+        runTest {
+            val couple = CoupleSuggestion("key1", "Max", null, "key2", "Erika", null)
+            potentialCouplesFlow.value = listOf(couple)
+            ignoredCouplePairsFlow.value = emptyList()
+
+            val result = useCase(
+                selectedLabel = MutableStateFlow(null),
+                showOnHomeList = MutableStateFlow(true),
+            ).first()
+
+            assertThat(result).isEqualTo(couple)
+        }
+
+    @Test
+    fun `when selectedLabel is null and showOnHomeList is false, returns null`() =
+        runTest {
+            val couple = CoupleSuggestion("key1", "Max", null, "key2", "Erika", null)
+            potentialCouplesFlow.value = listOf(couple)
+
+            val result = useCase(
+                selectedLabel = MutableStateFlow(null),
+                showOnHomeList = MutableStateFlow(false),
+            ).first()
+
+            assertThat(result).isNull()
+        }
 }

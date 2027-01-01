@@ -7,6 +7,7 @@ import com.heckmannch.birthdaybuddy.domain.model.ThemeAccent
 import com.heckmannch.birthdaybuddy.domain.model.ThemeMode
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.ScheduleDailyWidgetUpdateUseCase
+import com.heckmannch.birthdaybuddy.domain.usecase.SyncCoupleCheckSchedulingUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.SyncNotificationSchedulingUseCase
 import com.heckmannch.birthdaybuddy.ui.navigation.AppAction
 import io.mockk.every
@@ -33,6 +34,7 @@ class AppViewModelTest {
 
     private val syncNotificationSchedulingUseCase: SyncNotificationSchedulingUseCase = mock()
     private val scheduleDailyWidgetUpdateUseCase: ScheduleDailyWidgetUpdateUseCase = mock()
+    private val syncCoupleCheckSchedulingUseCase: SyncCoupleCheckSchedulingUseCase = mock()
     private val settingsRepository: SettingsRepository = mock()
 
     private lateinit var viewModel: AppViewModel
@@ -43,7 +45,12 @@ class AppViewModelTest {
         every { Log.w(any(), any<String>(), any()) } returns 0
         every { Log.w(any(), any<String>()) } returns 0
         whenever(settingsRepository.settings).thenReturn(flowOf(AppSettings()))
-        viewModel = AppViewModel(syncNotificationSchedulingUseCase, scheduleDailyWidgetUpdateUseCase, settingsRepository)
+        viewModel = AppViewModel(
+            syncNotificationSchedulingUseCase,
+            scheduleDailyWidgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
+            settingsRepository,
+        )
     }
 
     @After
@@ -68,7 +75,12 @@ class AppViewModelTest {
         whenever(settingsRepository.settings).thenReturn(flowOf(customSettings))
 
         // Re-initialize to collect from the new flow
-        val freshViewModel = AppViewModel(syncNotificationSchedulingUseCase, scheduleDailyWidgetUpdateUseCase, settingsRepository)
+        val freshViewModel = AppViewModel(
+            syncNotificationSchedulingUseCase,
+            scheduleDailyWidgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
+            settingsRepository,
+        )
         val result = freshViewModel.appSettings.first { it.themeMode == ThemeMode.DARK }
 
         assertThat(result.themeMode).isEqualTo(ThemeMode.DARK)
@@ -92,11 +104,21 @@ class AppViewModelTest {
     }
 
     @Test
+    fun `syncCoupleCheckScheduling is called once on init`() = runTest {
+        verify(syncCoupleCheckSchedulingUseCase).invoke()
+    }
+
+    @Test
     fun `onboardingCompleted initial value is null until repository settings emits`() = runTest {
         val pendingSettingsFlow = kotlinx.coroutines.flow.MutableSharedFlow<AppSettings>()
         whenever(settingsRepository.settings).thenReturn(pendingSettingsFlow)
 
-        val freshViewModel = AppViewModel(syncNotificationSchedulingUseCase, scheduleDailyWidgetUpdateUseCase, settingsRepository)
+        val freshViewModel = AppViewModel(
+            syncNotificationSchedulingUseCase,
+            scheduleDailyWidgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
+            settingsRepository,
+        )
         assertThat(freshViewModel.onboardingCompleted.value).isNull()
     }
 
@@ -105,7 +127,12 @@ class AppViewModelTest {
         val completedSettings = AppSettings(onboardingCompleted = true)
         whenever(settingsRepository.settings).thenReturn(flowOf(completedSettings))
 
-        val freshViewModel = AppViewModel(syncNotificationSchedulingUseCase, scheduleDailyWidgetUpdateUseCase, settingsRepository)
+        val freshViewModel = AppViewModel(
+            syncNotificationSchedulingUseCase,
+            scheduleDailyWidgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
+            settingsRepository,
+        )
         val result = freshViewModel.onboardingCompleted.first { it != null }
 
         assertThat(result).isTrue()
@@ -116,7 +143,12 @@ class AppViewModelTest {
         val notCompletedSettings = AppSettings(onboardingCompleted = false)
         whenever(settingsRepository.settings).thenReturn(flowOf(notCompletedSettings))
 
-        val freshViewModel = AppViewModel(syncNotificationSchedulingUseCase, scheduleDailyWidgetUpdateUseCase, settingsRepository)
+        val freshViewModel = AppViewModel(
+            syncNotificationSchedulingUseCase,
+            scheduleDailyWidgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
+            settingsRepository,
+        )
         val result = freshViewModel.onboardingCompleted.first { it != null }
 
         assertThat(result).isFalse()
@@ -134,6 +166,7 @@ class AppViewModelTest {
         val freshViewModel = AppViewModel(
             syncNotificationSchedulingUseCase,
             scheduleDailyWidgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
             settingsRepository
         )
 
@@ -149,7 +182,12 @@ class AppViewModelTest {
         val failingScheduleDailyWidgetUpdateUseCase: ScheduleDailyWidgetUpdateUseCase = mock()
         whenever(failingScheduleDailyWidgetUpdateUseCase.invoke()).thenThrow(RuntimeException("Scheduling failed"))
 
-        val vm = AppViewModel(syncNotificationSchedulingUseCase, failingScheduleDailyWidgetUpdateUseCase, settingsRepository)
+        val vm = AppViewModel(
+            syncNotificationSchedulingUseCase,
+            failingScheduleDailyWidgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
+            settingsRepository,
+        )
         assertThat(vm.appSettings.value).isEqualTo(AppSettings())
     }
 
@@ -159,7 +197,12 @@ class AppViewModelTest {
         val widgetUpdateUseCase: ScheduleDailyWidgetUpdateUseCase = mock()
         whenever(cancellingSyncUseCase.invoke()).thenThrow(CancellationException("Cancelled"))
 
-        AppViewModel(cancellingSyncUseCase, widgetUpdateUseCase, settingsRepository)
+        AppViewModel(
+            cancellingSyncUseCase,
+            widgetUpdateUseCase,
+            syncCoupleCheckSchedulingUseCase,
+            settingsRepository,
+        )
 
         verify(widgetUpdateUseCase, never()).invoke()
         mockkVerify(exactly = 0) { Log.w(any(), any<String>(), any()) }

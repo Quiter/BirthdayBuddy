@@ -151,7 +151,8 @@ fun BirthdayItem(
                         hasBirthday = contact.birthday != null,
                         onAddBirthday = onOpenDatePicker,
                         actions = actions,
-                        isCouple = contact.isCouple
+                        isCouple = contact.isCouple,
+                        eventType = contact.eventType,
                     )
 
                     HorizontalDivider(

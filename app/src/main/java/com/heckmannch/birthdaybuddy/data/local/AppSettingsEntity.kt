@@ -31,5 +31,7 @@ data class AppSettingsEntity(
     val themeAmoled: Boolean = false,
     val themeAccent: String = "SYSTEM",
     val labelsEnabled: Boolean = true,
-    val hideEmptyLabels: Boolean = false
+    val hideEmptyLabels: Boolean = false,
+    val autoCoupleCheckEnabled: Boolean = true,
+    val lastCoupleCheckTimestamp: Long = 0L,
 )

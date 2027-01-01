@@ -82,5 +82,46 @@ class SyncSettingsScreenshotTest : BaseScreenshotTest() {
         }
         captureScreenshot()
     }
+
+    // --- With Suggested & Linked Couples ---
+
+    @Test
+    fun syncSettings_withCouples_lightMode() {
+        setScreenshotContent(windowSizeClass = phoneTallSize, darkTheme = false) {
+            SyncSettingsScreenContent(
+                uiState = SyncUiState(
+                    autoCoupleCheckEnabled = true,
+                    suggestedCouples = listOf(
+                        com.heckmannch.birthdaybuddy.ui.model.CoupleSuggestionUiModel(
+                            firstLookupKey = "k1",
+                            firstName = "Max Mustermann",
+                            firstImageUri = null,
+                            firstInitials = "MM",
+                            secondLookupKey = "k2",
+                            secondName = "Erika Mustermann",
+                            secondImageUri = null,
+                            secondInitials = "EM",
+                        )
+                    ),
+                    linkedCouples = listOf(
+                        com.heckmannch.birthdaybuddy.ui.screens.settings.subscreens.sync.LinkedCoupleUiModel(
+                            firstLookupKey = "k3",
+                            firstName = "Anna Schmidt",
+                            firstImageUri = null,
+                            firstInitials = "AS",
+                            secondLookupKey = "k4",
+                            secondName = "Tom Schmidt",
+                            secondImageUri = null,
+                            secondInitials = "TS",
+                            mergedName = "Anna & Tom Schmidt",
+                            anniversaryDateText = "12.08.2018",
+                        )
+                    ),
+                ),
+                showBackButton = true,
+            )
+        }
+        captureScreenshot()
+    }
 }
 

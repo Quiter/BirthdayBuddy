@@ -37,10 +37,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * - Version 11 -> 12: [SETTINGS_MIGRATION_11_12] (Hinzufügen von `disabledOtherEventLabels` und `customEventCalendarColors` in `app_settings`)
  * - Version 12 -> 13: [SETTINGS_MIGRATION_12_13] (Hinzufügen von `showOtherEventsInHomeList` in `app_settings`)
  * - Version 13 -> 14: [SETTINGS_MIGRATION_13_14] (Hinzufügen von `hideEmptyLabels` in `app_settings`)
+ * - Version 14 -> 15: [SETTINGS_MIGRATION_14_15] (Hinzufügen von `autoCoupleCheckEnabled` und `lastCoupleCheckTimestamp` in `app_settings`)
  */
 @Database(
     entities = [LabelConfigEntity::class, NotificationRuleEntity::class, AppSettingsEntity::class, ContactUserData::class],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(Converters::class, GiftIdeaConverters::class)
@@ -269,6 +270,20 @@ internal val SETTINGS_MIGRATION_13_14 = object : Migration(13, 14) {
 }
 
 /**
+ * Migration von Version 14 auf 15.
+ *
+ * Fügt die Spalten `autoCoupleCheckEnabled` (Default `1`) und `lastCoupleCheckTimestamp`
+ * (Default `0`) zur Tabelle `app_settings` hinzu, um die regelmäßige Hintergrundprüfung
+ * nach neuen Paaren sowie den Zeitpunkt der letzten Prüfung persistent zu speichern.
+ */
+internal val SETTINGS_MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE app_settings ADD COLUMN autoCoupleCheckEnabled INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE app_settings ADD COLUMN lastCoupleCheckTimestamp INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
  * Erstellt und konfiguriert die [SettingsDatabase]-Instanz.
  *
  * Gemäß Projekt-Richtlinie wird [RoomDatabase.Builder.fallbackToDestructiveMigration] bewusst nicht aufgerufen,
@@ -297,7 +312,8 @@ internal fun buildSettingsDatabase(context: Context): SettingsDatabase {
             SETTINGS_MIGRATION_10_11,
             SETTINGS_MIGRATION_11_12,
             SETTINGS_MIGRATION_12_13,
-            SETTINGS_MIGRATION_13_14
+            SETTINGS_MIGRATION_13_14,
+            SETTINGS_MIGRATION_14_15
         )
         .build()
 }

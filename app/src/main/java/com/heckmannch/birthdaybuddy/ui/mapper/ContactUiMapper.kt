@@ -262,9 +262,12 @@ class ContactUiMapper @Inject constructor() {
                     .toList()
             } else emptyList()
 
+            val mergedSpouseKeys = pairedAnniversaries.mapNotNull { it.secondLookupKey }.toSet()
+
             // Contacts without any enabled event are displayed as birthdays with "-" date text (visible during search)
             val contactsWithNoEvent = contacts.asSequence()
                 .filter { contact ->
+                    if (contact.lookupKey in mergedSpouseKeys) return@filter false
                     val hasNoAnniversary = !anniversaryEnabled || contact.anniversary == null
                     val hasNoNameDay = !nameDayEnabled || contact.nameDay == null
                     val hasNoCustomEvents = !otherEventsEnabled ||
@@ -348,8 +351,11 @@ class ContactUiMapper @Inject constructor() {
 
             val spouseKey = contact.spouseLookupKey
             val spouse = if (spouseKey != null) contactMap[spouseKey] else null
+            val canMergeWithSpouse = spouse != null && (
+                spouse.anniversary != null || spouse.spouseLookupKey == contact.lookupKey
+            )
 
-            if (spouse?.anniversary != null) {
+            if (canMergeWithSpouse) {
                 processedKeys.add(contact.lookupKey)
                 processedKeys.add(spouse.lookupKey)
 

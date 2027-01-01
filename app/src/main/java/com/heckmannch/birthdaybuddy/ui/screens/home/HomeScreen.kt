@@ -28,6 +28,7 @@ import coil3.ImageLoader
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import com.heckmannch.birthdaybuddy.R
+import com.heckmannch.birthdaybuddy.ui.components.couples.ManualCoupleLinkDialog
 import com.heckmannch.birthdaybuddy.ui.model.HomeUiState
 import com.heckmannch.birthdaybuddy.ui.model.SampleData
 import com.heckmannch.birthdaybuddy.ui.screens.home.components.list.BirthdayDatePickerDialog
@@ -283,6 +284,9 @@ fun HomeScreen(
                 onIgnoreCoupleSuggestion = { key1, key2 ->
                     onIntent(HomeIntent.IgnoreCoupleSuggestion(key1, key2))
                 },
+                onOpenCoupleLinkDialog = { lookupKey ->
+                    onIntent(HomeIntent.OpenCoupleLinkDialog(lookupKey))
+                },
             )
         }
 
@@ -319,6 +323,18 @@ internal fun HomeScreenContent(
             onDateSelected = { date ->
                 actions.onUpdateBirthday(edit.contactId, date)
             }
+        )
+    }
+
+    if (uiState.pendingCoupleLink != null) {
+        val pendingLink = uiState.pendingCoupleLink
+        ManualCoupleLinkDialog(
+            candidates = pendingLink.candidates,
+            initialFirstLookupKey = pendingLink.firstContactLookupKey,
+            onDismiss = { onIntent(HomeIntent.DismissCoupleLinkDialog) },
+            onConfirm = { key1, key2 ->
+                onIntent(HomeIntent.LinkAsCouple(key1, key2))
+            },
         )
     }
 

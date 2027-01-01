@@ -4,6 +4,7 @@ import com.heckmannch.birthdaybuddy.data.permission.AndroidPermissionChecker
 import com.heckmannch.birthdaybuddy.data.repository.BirthdayWidgetUpdater
 import com.heckmannch.birthdaybuddy.data.repository.CalendarSyncRepositoryImpl
 import com.heckmannch.birthdaybuddy.data.repository.ContactRepositoryImpl
+import com.heckmannch.birthdaybuddy.data.repository.CoupleCheckSchedulerImpl
 import com.heckmannch.birthdaybuddy.data.repository.CoupleRepositoryImpl
 import com.heckmannch.birthdaybuddy.data.repository.GiftIdeaRepositoryImpl
 import com.heckmannch.birthdaybuddy.data.repository.NotificationRepositoryImpl
@@ -18,6 +19,7 @@ import com.heckmannch.birthdaybuddy.data.util.AndroidDeviceRegionProvider
 import com.heckmannch.birthdaybuddy.domain.permission.PermissionChecker
 import com.heckmannch.birthdaybuddy.domain.repository.CalendarSyncRepository
 import com.heckmannch.birthdaybuddy.domain.repository.ContactRepository
+import com.heckmannch.birthdaybuddy.domain.repository.CoupleCheckScheduler
 import com.heckmannch.birthdaybuddy.domain.repository.CoupleRepository
 import com.heckmannch.birthdaybuddy.domain.repository.GiftIdeaRepository
 import com.heckmannch.birthdaybuddy.domain.repository.NotificationRepository
@@ -150,6 +152,16 @@ interface HelperBindingsModule {
     @Binds
     @Singleton
     fun bindCoupleRepository(repository: CoupleRepositoryImpl): CoupleRepository
+
+    /**
+     * Binds the periodic couple-check scheduler abstraction to its WorkManager implementation.
+     *
+     * @param scheduler The [CoupleCheckSchedulerImpl] implementation.
+     * @return The bound [CoupleCheckScheduler] interface.
+     */
+    @Binds
+    @Singleton
+    fun bindCoupleCheckScheduler(scheduler: CoupleCheckSchedulerImpl): CoupleCheckScheduler
 
     /**
      * Binds the settings repository interface to its implementation.

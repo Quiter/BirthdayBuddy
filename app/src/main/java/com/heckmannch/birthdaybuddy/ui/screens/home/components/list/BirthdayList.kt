@@ -62,7 +62,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import com.heckmannch.birthdaybuddy.R
-import com.heckmannch.birthdaybuddy.domain.model.ContactLabels
 import com.heckmannch.birthdaybuddy.ui.illustrations.ContactsIllustration
 import com.heckmannch.birthdaybuddy.ui.model.ContactUiModel
 import com.heckmannch.birthdaybuddy.ui.model.CoupleSuggestionUiModel
@@ -101,8 +100,8 @@ import com.heckmannch.birthdaybuddy.ui.theme.SpacingSmall
  *
  * ### `headerCount` Contract with [FastScrollbar]:
  * - [HomeListDetailDisplay] computes `headerCount` as the number of non-contact items rendered
- *   above the contact entries inside this [LazyColumn] (`1` when `selectedLabel ==
- *   ContactLabels.LABEL_ANNIVERSARY && coupleSuggestion != null`, otherwise `0`).
+ *   above the contact entries inside this [LazyColumn] (`1` when `coupleSuggestion != null &&
+ *   searchQuery.isEmpty()`, otherwise `0`).
  * - Whenever leading non-contact items are added to or removed from this [LazyColumn], the
  *   `headerCount` calculation in [HomeListDetailDisplay] MUST be updated in lockstep so
  *   [FastScrollbar]'s height estimation stays accurate.
@@ -182,7 +181,7 @@ fun BirthdayList(
             bottom = contentPadding.calculateBottomPadding(),
         ),
     ) {
-        if (selectedLabel == ContactLabels.LABEL_ANNIVERSARY && coupleSuggestion != null) {
+        if (coupleSuggestion != null && searchQuery.isEmpty()) {
             item(key = "couple_suggestion") {
                 CoupleSuggestionBanner(
                     suggestion = coupleSuggestion,

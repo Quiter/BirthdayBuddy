@@ -48,7 +48,9 @@ class AppSettingsMapper @Inject constructor(
             themeAccent = themeAccentEnum,
             customAccentColor = customAccentColor,
             labelsEnabled = entity.labelsEnabled,
-            hideEmptyLabels = entity.hideEmptyLabels
+            hideEmptyLabels = entity.hideEmptyLabels,
+            autoCoupleCheckEnabled = entity.autoCoupleCheckEnabled,
+            lastCoupleCheckTimestamp = entity.lastCoupleCheckTimestamp,
         )
     }
 
@@ -79,7 +81,9 @@ class AppSettingsMapper @Inject constructor(
             themeAmoled = domain.themeAmoled,
             themeAccent = themeAccent,
             labelsEnabled = domain.labelsEnabled,
-            hideEmptyLabels = domain.hideEmptyLabels
+            hideEmptyLabels = domain.hideEmptyLabels,
+            autoCoupleCheckEnabled = domain.autoCoupleCheckEnabled,
+            lastCoupleCheckTimestamp = domain.lastCoupleCheckTimestamp,
         )
     }
 }

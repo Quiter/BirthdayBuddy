@@ -96,7 +96,7 @@ class GetContactsUseCase @Inject constructor(
             // 3. Label / Event type filter
             if (!labelsEnabled) {
                 contact.birthday != null ||
-                    (otherEventsEnabled && contact.hasAnyActiveOtherEvent(disabledEvents)) ||
+                    (otherEventsEnabled && contact.hasAnyActiveOtherEvent(disabledEvents, contactMap)) ||
                     isSearching
             } else {
                 when {
@@ -105,7 +105,7 @@ class GetContactsUseCase @Inject constructor(
                         // or during search, contacts with no events too
                         contact.birthday != null ||
                             (includeOtherEventsInMainList &&
-                                contact.hasAnyActiveOtherEvent(excludedOtherEventsInMainList)) ||
+                                contact.hasAnyActiveOtherEvent(excludedOtherEventsInMainList, contactMap)) ||
                             isSearching
                     }
 
@@ -115,8 +115,11 @@ class GetContactsUseCase @Inject constructor(
                     }
 
                     label == ContactLabels.LABEL_ANNIVERSARY -> {
-                        // Contacts with anniversary (unless this event label is disabled)
-                        label !in disabledEvents && contact.anniversary != null
+                        // Contacts with anniversary (or symmetrically linked to a spouse with anniversary)
+                        label !in disabledEvents && (
+                            contact.anniversary != null ||
+                                contact.hasSymmetricalSpouseWithAnniversary(contactMap)
+                            )
                     }
 
                     label == ContactLabels.LABEL_NAME_DAY -> {
@@ -131,10 +134,15 @@ class GetContactsUseCase @Inject constructor(
 
                     else -> {
                         // Contacts with specific label category and birthday (or enabled other events when sorted in)
-                        contact.labels.contains(label) && (
+                        val hasLabelOrSpouseAnniversaryWithLabel = contact.labels.contains(label) || (
+                            includeOtherEventsInMainList &&
+                                ContactLabels.LABEL_ANNIVERSARY !in excludedOtherEventsInMainList &&
+                                contact.hasSymmetricalSpouseWithAnniversary(contactMap, requiredLabel = label)
+                            )
+                        hasLabelOrSpouseAnniversaryWithLabel && (
                             contact.birthday != null ||
                                 (includeOtherEventsInMainList &&
-                                    contact.hasAnyActiveOtherEvent(excludedOtherEventsInMainList)) ||
+                                    contact.hasAnyActiveOtherEvent(excludedOtherEventsInMainList, contactMap)) ||
                                 isSearching
                             )
                     }
@@ -143,10 +151,25 @@ class GetContactsUseCase @Inject constructor(
         }
     }
 
-    private fun Contact.hasAnyActiveOtherEvent(excludedEvents: Set<String>): Boolean {
-        val hasAnniversary = ContactLabels.LABEL_ANNIVERSARY !in excludedEvents && anniversary != null
+    private fun Contact.hasAnyActiveOtherEvent(
+        excludedEvents: Set<String>,
+        contactMap: Map<String, Contact>,
+    ): Boolean {
+        val hasAnniversary = ContactLabels.LABEL_ANNIVERSARY !in excludedEvents && (
+            anniversary != null || hasSymmetricalSpouseWithAnniversary(contactMap)
+            )
         val hasNameDay = ContactLabels.LABEL_NAME_DAY !in excludedEvents && nameDay != null
         val hasCustomEvent = customEvents.keys.any { it !in excludedEvents }
         return hasAnniversary || hasNameDay || hasCustomEvent
+    }
+
+    private fun Contact.hasSymmetricalSpouseWithAnniversary(
+        contactMap: Map<String, Contact>,
+        requiredLabel: String? = null,
+    ): Boolean {
+        val spouseKey = spouseLookupKey ?: return false
+        val spouse = contactMap[spouseKey] ?: return false
+        if (spouse.spouseLookupKey != lookupKey || spouse.anniversary == null) return false
+        return requiredLabel == null || spouse.labels.contains(requiredLabel)
     }
 }

@@ -388,7 +388,9 @@ class CalendarSyncRepositoryImpl @Inject constructor(
                                 if (spouseKey != null) {
                                     if (!processedAnniversaries.contains(lookupKey)) {
                                         val spouse =
-                                            contactsByLookupKey[spouseKey]?.takeIf { it.anniversary != null }
+                                            contactsByLookupKey[spouseKey]?.takeIf {
+                                                it.anniversary != null || it.spouseLookupKey == lookupKey
+                                            }
                                         if (spouse != null) {
                                             val mergedName = mergeNames(
                                                 fullName,

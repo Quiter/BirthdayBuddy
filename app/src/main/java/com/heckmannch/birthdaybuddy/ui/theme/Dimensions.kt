@@ -79,6 +79,7 @@ val ColorPickerSwatchMaxSize = 48.dp
 val ColorPickerPanelHeight = 200.dp
 val ColorPickerPanelLandscapeHeight = 150.dp
 val ColorPickerDialogLandscapeMaxWidth = 600.dp
+val CouplePickerListMaxHeight = 320.dp
 val ColorPickerMarkerRadius = 10.dp
 val ColorPickerMarkerStroke = 3.dp
 val ColorPickerCheckerCellSize = 6.dp

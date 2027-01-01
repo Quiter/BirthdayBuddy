@@ -218,8 +218,8 @@
     <string name="settings_labels_desc">Adjust filters and hide contacts by groups</string>
     <string name="settings_backup_title">Backup data</string>
     <string name="settings_backup_desc">Export or import gift ideas</string>
-    <string name="settings_sync_title">Sync contacts</string>
-    <string name="settings_sync_desc">Load birthdays from your system contacts</string>
+    <string name="settings_sync_title">Contacts &amp; Couples</string>
+    <string name="settings_sync_desc">Sync contacts and manage couples</string>
     <string name="settings_about_title">About the app</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_made_with">Made with ❤️ in Dortmund</string>
@@ -259,12 +259,48 @@
     <string name="backup_import_failed">Import failed: %1$s</string>
 
     <!-- Sync Settings Screen -->
+    <string name="sync_section_contacts">Contact Synchronization</string>
     <string name="sync_explanation_title">Alternative synchronization</string>
     <string name="sync_explanation_desc">You can also easily synchronize your contacts directly on the home screen by pulling the list down (Pull to Refresh).</string>
     <string name="sync_button_title">Synchronize manually</string>
     <string name="sync_button_desc">Load and update birthdays from system contacts</string>
     <string name="sync_success">Contacts synchronized!</string>
     <string name="sync_error">Error synchronizing contacts</string>
+
+    <!-- Couple Management & Periodic Check -->
+    <string name="couples_section_detection">Couple Detection</string>
+    <string name="couples_auto_check_title">Check for new couples regularly</string>
+    <string name="couples_auto_check_desc">Checks daily in the background for new shared wedding anniversaries</string>
+    <string name="couples_recheck_title">Check for couples now</string>
+    <string name="couples_recheck_desc">Sync contacts and re-check all potential couples</string>
+    <string name="couples_recheck_last_checked">Last checked: %1$s</string>
+    <plurals name="couples_recheck_found">
+        <item quantity="one">1 potential couple found!</item>
+        <item quantity="other">%d potential couples found!</item>
+    </plurals>
+    <string name="couples_recheck_none_found">No new couples found</string>
+    <string name="couples_section_suggestions">Suggested Couples</string>
+    <string name="couples_suggestion_subtitle">Shared wedding anniversary</string>
+    <string name="couples_suggestion_link">Link</string>
+    <string name="couples_suggestion_ignore">Ignore suggestion</string>
+    <string name="couples_section_manage">Manage Couples</string>
+    <string name="couples_manual_link_title">Link couple manually</string>
+    <string name="couples_manual_link_desc">Choose two contacts to link as a couple</string>
+    <string name="couples_section_linked">Linked Couples</string>
+    <string name="couples_manage_footer">Linked couples are combined into a single wedding anniversary in the app, notifications, and calendar.</string>
+    <string name="couples_linked_success">Linked as a couple!</string>
+    <string name="couples_unlinked_success">Couple unlinked</string>
+    <string name="action_link_couple">Link as couple</string>
+    <string name="couple_manual_dialog_title">Link Couple</string>
+    <string name="couple_manual_dialog_step1_hint">Select first contact</string>
+    <string name="couple_manual_dialog_step2_hint">Select partner for %1$s</string>
+    <string name="couple_manual_dialog_search_placeholder">Search contact</string>
+    <string name="couple_manual_dialog_same_anniversary">Same anniversary • %1$s</string>
+    <string name="couple_manual_dialog_anniversary_label">Anniversary: %1$s</string>
+    <string name="couple_manual_dialog_no_anniversary_hint">Note: At least one contact needs a wedding anniversary for the couple to appear under anniversaries.</string>
+    <string name="couple_manual_dialog_empty">No matching unlinked contacts found</string>
+    <string name="couple_manual_dialog_confirm">Link</string>
+    <string name="couple_manual_dialog_remove_selection">Remove selection</string>
 
     <!-- Calendar Integration -->
     <string name="calendar_name_birthdays">Birthdays</string>

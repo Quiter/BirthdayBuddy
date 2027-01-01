@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ColorLens
@@ -26,9 +27,11 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PersonSearch
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
@@ -553,7 +556,7 @@ private fun SubpageSearchMatches(onOpenTab: (SettingsTab) -> Unit) {
         }
     }
 
-    // Sync subpage items
+    // Sync & Couples subpage items
     SettingsSection(
         title = stringResource(SettingsTab.SYNC.titleRes),
         icon = SettingsTab.SYNC.icon,
@@ -565,6 +568,28 @@ private fun SubpageSearchMatches(onOpenTab: (SettingsTab) -> Unit) {
                 title = stringResource(R.string.sync_button_title),
                 subtitle = stringResource(R.string.sync_button_desc),
                 icon = Icons.Rounded.Sync,
+            )
+            SettingsItem(
+                onClick = { onOpenTab(SettingsTab.SYNC) },
+                title = stringResource(R.string.couples_auto_check_title),
+                subtitle = stringResource(R.string.couples_auto_check_desc),
+                icon = Icons.Rounded.AutoAwesome,
+            )
+            SettingsItem(
+                onClick = { onOpenTab(SettingsTab.SYNC) },
+                title = stringResource(R.string.couples_recheck_title),
+                subtitle = stringResource(R.string.couples_recheck_desc),
+                icon = Icons.Rounded.PersonSearch,
+            )
+            SettingsItem(
+                onClick = { onOpenTab(SettingsTab.SYNC) },
+                title = stringResource(R.string.couples_manual_link_title),
+                subtitle = stringResource(R.string.couples_manual_link_desc),
+                icon = Icons.Rounded.Link,
+                searchKeywords = listOf(
+                    stringResource(R.string.couples_section_linked),
+                    stringResource(R.string.couples_section_suggestions),
+                ),
             )
         }
     }

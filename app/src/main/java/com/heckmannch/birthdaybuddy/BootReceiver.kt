@@ -9,6 +9,7 @@ import android.util.Log
 import com.heckmannch.birthdaybuddy.di.ApplicationScope
 import com.heckmannch.birthdaybuddy.domain.repository.WidgetUpdater
 import com.heckmannch.birthdaybuddy.domain.usecase.ScheduleDailyWidgetUpdateUseCase
+import com.heckmannch.birthdaybuddy.domain.usecase.SyncCoupleCheckSchedulingUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.SyncNotificationSchedulingUseCase
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -59,6 +60,7 @@ class BootReceiver : BroadcastReceiver() {
         fun applicationScope(): CoroutineScope
         fun syncNotificationSchedulingUseCase(): SyncNotificationSchedulingUseCase
         fun scheduleDailyWidgetUpdateUseCase(): ScheduleDailyWidgetUpdateUseCase
+        fun syncCoupleCheckSchedulingUseCase(): SyncCoupleCheckSchedulingUseCase
         fun widgetUpdater(): WidgetUpdater
     }
 
@@ -116,6 +118,15 @@ class BootReceiver : BroadcastReceiver() {
                 } catch (e: Exception) {
                     // Safeguard: Fehler beim Widget-Scheduling dürfen den Boot-Prozess nicht blockieren.
                     Log.w(TAG, "Fehler bei der Widget-Zeitplanung nach Boot/Zeitänderung", e)
+                }
+
+                try {
+                    entryPoint.syncCoupleCheckSchedulingUseCase()()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Safeguard: Fehler beim Paar-Check-Scheduling dürfen den Boot-Prozess nicht blockieren.
+                    Log.w(TAG, "Fehler bei der Planung der regelmäßigen Paar-Prüfung nach Boot/Zeitänderung", e)
                 }
             } finally {
                 pendingResult.finish()

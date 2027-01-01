@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.heckmannch.birthdaybuddy.domain.model.AppSettings
 import com.heckmannch.birthdaybuddy.domain.repository.SettingsRepository
 import com.heckmannch.birthdaybuddy.domain.usecase.ScheduleDailyWidgetUpdateUseCase
+import com.heckmannch.birthdaybuddy.domain.usecase.SyncCoupleCheckSchedulingUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.SyncNotificationSchedulingUseCase
 import com.heckmannch.birthdaybuddy.ui.navigation.AppAction
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +44,7 @@ import javax.inject.Inject
 class AppViewModel @Inject constructor(
     private val syncNotificationSchedulingUseCase: SyncNotificationSchedulingUseCase,
     private val scheduleDailyWidgetUpdateUseCase: ScheduleDailyWidgetUpdateUseCase,
+    private val syncCoupleCheckSchedulingUseCase: SyncCoupleCheckSchedulingUseCase,
     settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
@@ -130,6 +132,13 @@ class AppViewModel @Inject constructor(
                 if (e is CancellationException) throw e
                 // Safeguard: Fehler beim Widget-Scheduling dürfen den App-Start nicht blockieren.
                 Log.w(TAG, "Fehler beim Planen der täglichen Widget-Aktualisierung beim App-Start", e)
+            }
+            try {
+                syncCoupleCheckSchedulingUseCase()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // Safeguard: Fehler beim Paar-Check-Scheduling dürfen den App-Start nicht blockieren.
+                Log.w(TAG, "Fehler bei der Synchronisierung der regelmäßigen Paar-Prüfung beim App-Start", e)
             }
         }
     }

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import com.heckmannch.birthdaybuddy.domain.repository.WidgetUpdater
 import com.heckmannch.birthdaybuddy.domain.usecase.ScheduleDailyWidgetUpdateUseCase
+import com.heckmannch.birthdaybuddy.domain.usecase.SyncCoupleCheckSchedulingUseCase
 import com.heckmannch.birthdaybuddy.domain.usecase.SyncNotificationSchedulingUseCase
 import dagger.hilt.android.EntryPointAccessors
 import io.mockk.coEvery
@@ -35,6 +36,7 @@ class BootReceiverTest {
     private val entryPoint = mockk<BootReceiver.BootReceiverEntryPoint>()
     private val syncNotificationSchedulingUseCase = mockk<SyncNotificationSchedulingUseCase>(relaxed = true)
     private val scheduleDailyWidgetUpdateUseCase = mockk<ScheduleDailyWidgetUpdateUseCase>(relaxed = true)
+    private val syncCoupleCheckSchedulingUseCase = mockk<SyncCoupleCheckSchedulingUseCase>(relaxed = true)
     private val widgetUpdater = mockk<WidgetUpdater>(relaxed = true)
     private val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
     private val testScope = CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
@@ -62,6 +64,7 @@ class BootReceiverTest {
         every { entryPoint.applicationScope() } returns testScope
         every { entryPoint.syncNotificationSchedulingUseCase() } returns syncNotificationSchedulingUseCase
         every { entryPoint.scheduleDailyWidgetUpdateUseCase() } returns scheduleDailyWidgetUpdateUseCase
+        every { entryPoint.syncCoupleCheckSchedulingUseCase() } returns syncCoupleCheckSchedulingUseCase
         every { entryPoint.widgetUpdater() } returns widgetUpdater
     }
 
@@ -85,6 +88,7 @@ class BootReceiverTest {
         coVerify(exactly = 1) { syncNotificationSchedulingUseCase() }
         coVerify(exactly = 1) { widgetUpdater.updateWidget() }
         coVerify(exactly = 1) { scheduleDailyWidgetUpdateUseCase() }
+        coVerify(exactly = 1) { syncCoupleCheckSchedulingUseCase() }
         verify(exactly = 1) { pendingResult.finish() }
     }
 

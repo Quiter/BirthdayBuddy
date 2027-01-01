@@ -181,6 +181,9 @@ fun AppNavHost(
                         onIgnoreCoupleSuggestion = { k1, k2 ->
                             homeViewModel.onIntent(HomeIntent.IgnoreCoupleSuggestion(k1, k2))
                         },
+                        onOpenCoupleLinkDialog = {
+                            homeViewModel.onIntent(HomeIntent.OpenCoupleLinkDialog(it))
+                        },
                     )
                 }
 
